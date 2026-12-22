@@ -481,13 +481,14 @@ function vBuscar(q) {
       '<div class="empty">Nada coincide. Busca por otra palabra o revisa la ortografía.</div>') + '</div>';
 }
 
-const VIEWS = {inicio: vInicio, proyectos: vProyectos, memoria: vMemoria, tareas: vTareas, enlaces: vEnlaces, revision: vRevision};
+const VIEWS = {inicio: vInicio, proyectos: vProyectos, memoria: vMemoria, tareas: vTareas, enlaces: vEnlaces, revision: vRevision, enfoque: vEnfoque};
 function route() {
   const q = $('q').value.trim();
   let v = location.hash.slice(1);
   if (!VIEWS[v] && v !== 'buscar') v = 'inicio';
   if (v === 'buscar' && !q) v = 'inicio';
   document.querySelectorAll('nav a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (v === 'enfoque') { if (!$('pomo')) $('view').innerHTML = vEnfoque(); pDraw(); pChip(); return; }
   if (!S.files.length) {
     const why = !CLIENT_ID ? 'Falta conectar la app con tu cuenta de Google.' : busy ? 'Leyendo tu carpeta de Drive…' : !tokenOk() ? 'Entra con tu cuenta de Google para ver tu carpeta.' : !ROOT ? 'Elige tu carpeta Mi Centro.' : 'Todavía no hay nada leído de tu carpeta.';
     $('view').innerHTML = '<h2>Mi Centro</h2><p class="sub">' + why + '</p>'; return;
@@ -919,8 +920,172 @@ $('reload').onclick = () => { if (tokenOk()) sync(); else login(afterLogin); };
 setInterval(showSyncAge, 60000);
 addEventListener('online', () => { if (tokenOk() && ROOT) sync(); });
 
+/* ---------- Enfoque: reloj circular tipo Pomodoro ----------
+   Todo queda en este navegador (localStorage). No lee ni escribe nada en tu Drive. */
+const PKEY = KEY + '.pomo', PN = 120, PRESETS = [
+  {mode: 'enfoque', min: 25, label: 'Enfoque 25'}, {mode: 'enfoque', min: 50, label: 'Enfoque 50'},
+  {mode: 'descanso', min: 5, label: 'Descanso 5'}, {mode: 'descanso', min: 15, label: 'Descanso 15'}];
+let P = {mode: 'enfoque', dur: 1500, left: 1500, end: 0, sound: true, awake: false, count: 0, day: '', focus: 25, done: ''};
+try { Object.assign(P, JSON.parse(localStorage.getItem(PKEY) || '{}')); } catch (e) {}
+const pSave = () => { try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch (e) {} };
+const pRun = () => P.end > 0;
+const pLeft = () => pRun() ? Math.max(0, Math.ceil((P.end - Date.now()) / 1000)) : Math.max(0, P.left);
+const pFmt = s => pad(Math.floor(s / 60)) + ':' + pad(s % 60);
+const pCount = () => P.day === today() ? P.count : 0;
+const PIC = {
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>',
+  snd: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
+  mute: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>'
+};
+const pic = n => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + PIC[n] + '</svg>';
+
+/* Sonido: tres pitidos, dos veces. El navegador lo deja sonar porque se activa al tocar Iniciar. */
+let AC = null;
+function pAudio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; } return AC; }
+function pBeep(times) {
+  const ac = pAudio(); if (!ac) return;
+  const t0 = ac.currentTime + 0.05;
+  for (let i = 0; i < times; i++) {
+    const t = t0 + i * 0.32 + (i >= 3 ? 0.5 : 0);
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = i % 3 === 2 ? 1175 : 880;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.25);
+  }
+}
+
+/* Pantalla encendida mientras corre (si el navegador lo permite). */
+let WL = null;
+async function pWake() {
+  const want = P.awake && pRun() && document.visibilityState === 'visible' && 'wakeLock' in navigator;
+  try {
+    if (want && !WL) { WL = await navigator.wakeLock.request('screen'); WL.addEventListener('release', () => { WL = null; }); }
+    else if (!want && WL) { const w = WL; WL = null; await w.release(); }
+  } catch (e) { WL = null; }
+}
+
+let PT = null, PE = null;
+function pArm() {
+  clearInterval(PT); clearTimeout(PE); PT = PE = null;
+  if (pRun()) { PT = setInterval(pTick, 1000); PE = setTimeout(pTick, Math.max(0, P.end - Date.now()) + 60); }
+  pWake(); pTick();
+}
+function pTick() { if (pRun() && Date.now() >= P.end) pFinish(Date.now() - P.end > 120000); pDraw(); pChip(); }
+function pFinish(quiet) {
+  const old = Date.now() - P.end > 3600000;
+  P.end = 0; P.left = 0; P.done = P.mode;
+  if (P.mode === 'enfoque') { P.count = pCount() + 1; P.day = today(); }
+  if (old) { P.done = ''; P.left = P.dur; }
+  pSave(); pArm();
+  if (!quiet) { if (P.sound) pBeep(6); if (navigator.vibrate) try { navigator.vibrate([400, 200, 400, 200, 400]); } catch (e) {} }
+}
+function pSet(mode, min) { P.mode = mode; P.dur = P.left = min * 60; P.end = 0; P.done = ''; if (mode === 'enfoque') P.focus = min; pSave(); pArm(); }
+function pToggle() {
+  if (pRun()) { P.left = pLeft(); P.end = 0; }
+  else { pAudio(); if (P.left <= 0) { P.left = P.dur; } P.done = ''; P.end = Date.now() + P.left * 1000; }
+  pSave(); pArm();
+}
+function pReset() { P.end = 0; P.left = P.dur; P.done = ''; pSave(); pArm(); }
+function pAdjust(d) {
+  const clamp = s => Math.min(3600, Math.max(60, s));
+  if (pRun()) { const s = Math.min(3600, Math.max(1, pLeft() + d * 60)); P.end = Date.now() + s * 1000; if (s > P.dur) P.dur = Math.ceil(s / 60) * 60; }
+  else if (P.left > 0 && P.left < P.dur) { P.left = Math.min(3600, Math.max(1, P.left + d * 60)); if (P.left > P.dur) P.dur = Math.ceil(P.left / 60) * 60; }
+  else { P.dur = P.left = clamp(Math.round(P.dur / 60) * 60 + d * 60); P.done = ''; if (P.mode === 'enfoque') P.focus = P.dur / 60; }
+  pSave(); pArm();
+}
+function pDial(min) { if (pRun()) return; min = Math.min(60, Math.max(1, min)); P.dur = P.left = min * 60; P.done = ''; if (P.mode === 'enfoque') P.focus = min; pSave(); pDraw(); pChip(); }
+
+function vEnfoque() {
+  let seg = '', lab = '';
+  for (let i = 0; i < PN; i++) {
+    const a = (i + 0.5) * 2 * Math.PI / PN, s = Math.sin(a), c = Math.cos(a), f = v => v.toFixed(1);
+    seg += '<line x1="' + f(160 + 97 * s) + '" y1="' + f(160 - 97 * c) + '" x2="' + f(160 + 123 * s) + '" y2="' + f(160 - 123 * c) + '"/>';
+  }
+  for (let m = 0; m < 60; m += 5) { const a = m * Math.PI / 30; lab += '<text x="' + (160 + 143 * Math.sin(a)).toFixed(1) + '" y="' + (160 - 143 * Math.cos(a) + 5).toFixed(1) + '">' + m + '</text>'; }
+  const pre = PRESETS.map((x, i) => '<button type="button" class="ppb" data-ppre="' + i + '">' + esc(x.label) + '<span>' + (x.mode === 'enfoque' ? 'trabajar' : 'pausa') + '</span></button>').join('');
+  return '<div id="pomo"><h2>Enfoque</h2><p class="sub">Trabaja por bloques. Gira el anillo o usa los botones para elegir los minutos, y toca Iniciar.</p><div class="pgrid">' +
+    '<div class="pdev"><button class="psnd" id="p-snd" type="button"></button>' +
+    '<svg id="p-dial" viewBox="0 0 320 320" role="slider" tabindex="0" aria-label="Minutos del reloj" aria-valuemin="1" aria-valuemax="60">' +
+    '<g id="p-seg">' + seg + '</g><g class="plab" aria-hidden="true">' + lab + '</g>' +
+    '<text id="p-mode" x="160" y="124" aria-hidden="true"></text><text id="p-time" x="160" y="181"></text><text id="p-sub" x="160" y="212" aria-hidden="true"></text></svg></div>' +
+    '<div class="pside"><div class="pmain"><button class="pbig" id="p-go" type="button">Iniciar</button><button class="ghost" id="p-reset" type="button">Reiniciar</button></div>' +
+    '<div class="padj"><button class="ghost" type="button" data-padj="-1">− 1 min</button><button class="ghost" type="button" data-padj="1">+ 1 min</button></div>' +
+    '<div id="p-done" aria-live="polite"></div>' +
+    '<p class="sm">Bloques rápidos</p><div class="ppre">' + pre + '</div>' +
+    ('wakeLock' in navigator ? '<label class="pchk"><input type="checkbox" id="p-awake"> Mantener la pantalla encendida mientras corre</label>' : '') +
+    '<p class="sm" id="p-today"></p><p class="sm">El reloj queda solo en este equipo y no se guarda en tu Drive. Suena al terminar si la app está abierta.</p></div></div></div>';
+}
+function pDraw() {
+  if (!$('pomo')) return;
+  const run = pRun(), s = pLeft(), lit = s / 30, desc = P.mode === 'descanso';
+  const lines = $('p-seg').children;
+  for (let i = 0; i < lines.length; i++) { const v = Math.max(0, Math.min(1, lit - i)); lines[i].setAttribute('class', v > 0 ? 'on' : ''); lines[i].style.opacity = v > 0 && v < 1 ? (0.35 + 0.65 * v).toFixed(2) : ''; }
+  $('pomo').querySelector('.pdev').classList.toggle('rest', desc);
+  $('p-dial').classList.toggle('drag', !run);
+  $('p-mode').textContent = P.done ? 'TERMINÓ' : desc ? 'DESCANSO' : 'ENFOQUE';
+  $('p-time').textContent = pFmt(s);
+  $('p-sub').textContent = run ? 'corriendo' : P.done ? '' : s < P.dur && s > 0 ? 'en pausa' : 'listo';
+  const mins = Math.ceil(s / 60);
+  $('p-dial').setAttribute('aria-valuenow', Math.max(1, mins)); $('p-dial').setAttribute('aria-valuetext', pFmt(s) + (run ? ' restantes' : ''));
+  const go = $('p-go'); go.textContent = run ? 'Pausar' : s > 0 && s < P.dur ? 'Seguir' : 'Iniciar'; go.classList.toggle('pause', run);
+  const sb = $('p-snd'); sb.innerHTML = pic(P.sound ? 'snd' : 'mute'); sb.setAttribute('aria-pressed', P.sound ? 'true' : 'false');
+  sb.setAttribute('aria-label', P.sound ? 'Sonido al terminar: activado' : 'Sonido al terminar: apagado'); sb.title = sb.getAttribute('aria-label');
+  if ($('p-awake')) $('p-awake').checked = !!P.awake;
+  document.querySelectorAll('[data-ppre]').forEach(b => { const x = PRESETS[+b.dataset.ppre]; b.setAttribute('aria-pressed', x.mode === P.mode && x.min * 60 === P.dur ? 'true' : 'false'); });
+  const n = pCount(), dn = $('p-done');
+  const want = P.done === 'enfoque' ? 'e' + n : P.done === 'descanso' ? 'd' : '';
+  if (dn.dataset.k !== want) {
+    dn.dataset.k = want;
+    if (P.done === 'enfoque') { const big = n % 4 === 0; dn.innerHTML = '<div class="note"><p><b>Terminó tu bloque de enfoque.</b> ' + (big ? 'Llevas ' + n + ' hoy: toca un descanso largo.' : 'Toca descansar un poco.') + '</p><button type="button" data-pnext="descanso" data-min="' + (big ? 15 : 5) + '">Descanso de ' + (big ? 15 : 5) + ' min</button></div>'; }
+    else if (P.done === 'descanso') { const f = Math.min(60, Math.max(1, P.focus || 25)); dn.innerHTML = '<div class="note"><p><b>Terminó el descanso.</b></p><button type="button" data-pnext="enfoque" data-min="' + f + '">Volver a enfocar ' + f + ' min</button></div>'; }
+    else dn.innerHTML = '';
+  }
+  $('p-today').textContent = 'Hoy: ' + n + (n === 1 ? ' bloque de enfoque terminado' : ' bloques de enfoque terminados');
+}
+function pChip() {
+  const b = $('pomobtn'); if (!b) return;
+  const run = pRun(), s = pLeft(), paused = !run && !P.done && s > 0 && s < P.dur;
+  b.classList.toggle('run', run); b.classList.toggle('paused', paused); b.classList.toggle('done', !!P.done);
+  b.querySelector('span').textContent = run || paused ? pFmt(s) : P.done ? 'Terminó' : '';
+  b.setAttribute('aria-label', run ? 'Reloj de enfoque: quedan ' + pFmt(s) : paused ? 'Reloj de enfoque en pausa: ' + pFmt(s) : 'Reloj de enfoque');
+  document.title = run ? pFmt(s) + ' · ' + (P.mode === 'descanso' ? 'Descanso' : 'Enfoque') : P.done ? 'Terminó · Mi Centro' : 'Mi Centro';
+}
+function pAngle(e) {
+  const r = $('p-dial').getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+  let a = Math.atan2(x, -y) * 180 / Math.PI; if (a < 0) a += 360; return a;
+}
+let pDrag = false;
+document.addEventListener('pointerdown', e => {
+  const d = e.target.closest('#p-dial'); if (!d || pRun()) return;
+  pDrag = true; try { d.setPointerCapture(e.pointerId); } catch (er) {}
+  let m = Math.round(pAngle(e) / 6); if (m === 0) m = P.dur > 1800 ? 60 : 1; pDial(m); e.preventDefault();
+});
+document.addEventListener('pointermove', e => {
+  if (!pDrag || !e.target.closest('#p-dial')) return;
+  let m = Math.round(pAngle(e) / 6); if (m === 0) m = P.dur > 1800 ? 60 : 1; pDial(m);
+});
+const pUp = () => { if (pDrag) { pDrag = false; pArm(); } };
+document.addEventListener('pointerup', pUp); document.addEventListener('pointercancel', pUp);
+document.addEventListener('keydown', e => {
+  if (!e.target.closest || !e.target.closest('#p-dial')) return;
+  const k = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1}[e.key]; if (k) { e.preventDefault(); pAdjust(k); }
+});
+document.addEventListener('click', e => {
+  const t = e.target.closest('#p-go,#p-reset,#p-snd,[data-padj],[data-ppre],[data-pnext],#pomobtn'); if (!t) return;
+  if (t.id === 'pomobtn') { location.hash = '#enfoque'; return; }
+  if (t.id === 'p-go') pToggle();
+  else if (t.id === 'p-reset') pReset();
+  else if (t.id === 'p-snd') { P.sound = !P.sound; pSave(); if (P.sound) pBeep(1); pDraw(); }
+  else if (t.dataset.padj) pAdjust(+t.dataset.padj);
+  else if (t.dataset.ppre) { const x = PRESETS[+t.dataset.ppre]; pSet(x.mode, x.min); }
+  else if (t.dataset.pnext) { pAudio(); pSet(t.dataset.pnext, +t.dataset.min); pToggle(); }
+});
+document.addEventListener('change', e => { if (e.target.id === 'p-awake') { P.awake = e.target.checked; pSave(); pWake(); } });
+document.addEventListener('visibilitychange', () => { pTick(); pWake(); });
+addEventListener('storage', e => { if (e.key === PKEY) { try { P = Object.assign(P, JSON.parse(e.newValue || '{}')); } catch (er) {} pArm(); } });
+
 /* ---------- Arranque ---------- */
-showSyncAge(); route();
+showSyncAge(); route(); pArm();
 if (!CLIENT_ID) notice(explain({code: 'no_client'}));
 else if (!tokenOk()) notice(explain({code: S.files.length ? 'expired' : 'login'}));
 else if (!ROOT) chooseFolder();

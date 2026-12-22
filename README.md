@@ -14,6 +14,7 @@ Habla directo con Google desde tu teléfono o PC: no hay servidor intermedio y n
 - Editar reemplaza el contenido del mismo archivo; Drive guarda la versión anterior en el historial del archivo.
 - Borrar manda a la papelera de Drive (30 días).
 - Una copia de lo leído queda en el navegador de ese equipo, para verla sin internet.
+- **Enfoque**: reloj circular tipo Pomodoro (botón con el reloj arriba, o Enfoque en la barra del PC). Su estado queda solo en el navegador de ese equipo; no escribe nada en Drive.
 
 ## Publicar
 Cualquier hosting de páginas estáticas sirve (Cloudflare Pages, GitHub Pages, Netlify). La dirección publicada

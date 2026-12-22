@@ -1,0 +1,20 @@
+# Mi Centro (app propia)
+
+Ventana para tu carpeta **Mi Centro** de Google Drive. Funciona en el navegador y se instala en Android como app.
+Habla directo con Google desde tu teléfono o PC: no hay servidor intermedio y no depende de Claude.
+
+## Archivos
+- `index.html`, `styles.css`, `app.js`: la app (mismo diseño y funciones que la versión dentro de Claude).
+- `config.js`: aquí va tu **ID de cliente** de Google (no es secreto).
+- `manifest.webmanifest`, `sw.js`, `icons/`: para instalarla en el teléfono y abrirla sin internet con la última copia.
+
+## Cómo funciona
+- Entras con Google (permiso de ver y editar tus archivos de Drive). La sesión dura una hora; luego tocas **Entrar**.
+- La primera vez eliges tu carpeta Mi Centro (busca las carpetas con ese nombre, o pegas el enlace).
+- Editar reemplaza el contenido del mismo archivo; Drive guarda la versión anterior en el historial del archivo.
+- Borrar manda a la papelera de Drive (30 días).
+- Una copia de lo leído queda en el navegador de ese equipo, para verla sin internet.
+
+## Publicar
+Cualquier hosting de páginas estáticas sirve (Cloudflare Pages, GitHub Pages, Netlify). La dirección publicada
+debe estar en **Orígenes autorizados de JavaScript** de tu cliente OAuth, por ejemplo `https://mi-centro.pages.dev`.

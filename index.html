@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mi Centro</title>
+<meta name="description" content="Mi segundo cerebro: notas Markdown en mi carpeta de Google Drive.">
+<meta name="theme-color" content="#111111">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="https://accounts.google.com/gsi/client" async></script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div class="logo"><svg class="mark" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="8"/><circle cx="14" cy="14" r="5"/></svg><h1>Mi Centro</h1></div>
+      <div class="sync"><span id="sync" aria-live="polite">Abriendo…</span><button id="reload" type="button">Recargar</button><button class="icon" id="helpbtn" type="button" aria-label="Cómo se usa y cuenta">?</button></div>
+      <form class="search" id="sform" role="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="q" type="search" placeholder="Buscar en todo Mi Centro" aria-label="Buscar en Mi Centro" autocomplete="off"></form>
+    </div>
+  </div>
+</header>
+<nav aria-label="Secciones">
+  <div class="brand"><svg class="mark" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="8"/><circle cx="14" cy="14" r="5"/></svg>Mi Centro</div>
+  <div class="links">
+    <a href="#inicio" data-v="inicio"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>Inicio</span></a>
+    <a href="#proyectos" data-v="proyectos"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Proyectos</span></a>
+    <a href="#memoria" data-v="memoria"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h7"/></svg><span>Memoria</span></a>
+    <a href="#tareas" data-v="tareas"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span>Tareas</span></a>
+    <a href="#enlaces" data-v="enlaces"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Enlaces</span></a>
+  </div>
+</nav>
+<main><div class="wrap">
+  <div id="notice"></div>
+  <div id="view"><h2>Mi Centro</h2><p class="sub">Cargando…</p></div>
+</div></main>
+<div id="viewer" role="dialog" aria-modal="true" aria-labelledby="vmeta">
+  <div class="bar"><div class="wrap"><button id="vback" type="button">← Volver</button><span class="grow"></span><button id="vedit" type="button">Editar</button><button id="vdel" type="button">Borrar</button><a id="vdrive" href="#" rel="noopener" target="_blank">Drive</a></div></div>
+  <div class="wrap"><p class="meta" id="vmeta"></p><div class="md" id="vbody"></div>
+    <form id="edform" hidden><label for="edtext">Texto del archivo</label><textarea class="f" id="edtext" spellcheck="true"></textarea>
+    <div class="acts"><button type="button" id="edcancel">Cancelar</button><button type="submit" class="main" id="edsave">Guardar</button></div><p class="msg" id="edmsg" aria-live="polite"></p></form></div>
+</div>
+
+<button class="fab" id="fab" type="button" aria-label="Crear algo nuevo">+</button>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title"><div class="panel">
+  <div id="sh-menu"><h4 id="sh-title">Atrapa una idea</h4>
+  <form class="catch" id="f-atrapa"><label for="at-text" style="margin:0">Escribe o dicta. Va a tu bandeja, sin elegir dónde.</label><textarea class="f" id="at-text" required></textarea><button type="submit">Guardar en la bandeja</button><p class="msg" aria-live="polite" style="margin:0"></p></form>
+  <h4 style="font-size:17px;margin:6px 0 10px">O crea algo con forma</h4><div class="choices">
+    <button type="button" data-new="proyecto">Proyecto<span>Una ficha con qué es y su siguiente paso</span></button>
+    <button type="button" data-new="tarea">Tarea<span>Un pendiente con fecha y prioridad</span></button>
+    <button type="button" data-new="nota">Nota<span>Un archivo de texto en la carpeta que elijas</span></button>
+    <button type="button" data-new="enlace">Enlace<span>Pega un enlace o la ruta de algo en tu PC</span></button>
+    <button type="button" data-new="carpeta">Carpeta<span>Una carpeta nueva dentro de Mi Centro</span></button>
+  </div><div class="acts"><button type="button" data-close>Cerrar</button></div></div>
+  <form id="f-proyecto" hidden><h4>Nuevo proyecto</h4>
+    <label for="np-name">Nombre</label><input class="f" id="np-name" required>
+    <label for="np-que">Qué es</label><textarea class="f" id="np-que" style="min-height:90px"></textarea>
+    <label for="np-next">Siguiente paso</label><input class="f" id="np-next">
+    <div class="acts"><button type="button" data-close>Cancelar</button><button type="submit" class="main">Crear proyecto</button></div><p class="msg" aria-live="polite"></p></form>
+  <form id="f-tarea" hidden><h4>Nueva tarea</h4>
+    <label for="nt-text">Qué hay que hacer</label><input class="f" id="nt-text" required>
+    <label for="nt-date">Fecha límite (opcional)</label><input class="f" id="nt-date" type="date">
+    <label for="nt-prio">Prioridad</label><select class="f" id="nt-prio"><option value="alta">Alta</option><option value="media" selected>Media</option><option value="baja">Baja</option></select>
+    <label for="nt-proj">Proyecto (opcional)</label><select class="f" id="nt-proj"></select>
+    <div class="acts"><button type="button" data-close>Cancelar</button><button type="submit" class="main">Agregar tarea</button></div><p class="msg" aria-live="polite"></p></form>
+  <form id="f-nota" hidden><h4>Nueva nota</h4>
+    <label for="nn-title">Título</label><input class="f" id="nn-title" required>
+    <label for="nn-dir">Carpeta</label><select class="f" id="nn-dir"></select>
+    <label for="nn-text">Texto</label><textarea class="f" id="nn-text"></textarea>
+    <div class="acts"><button type="button" data-close>Cancelar</button><button type="submit" class="main">Crear nota</button></div><p class="msg" aria-live="polite"></p></form>
+  <form id="f-enlace" hidden><h4>Nuevo enlace</h4>
+    <label for="ne-url">Enlace o ruta en tu PC</label><input class="f" id="ne-url" required placeholder="https://… o C:\Juegos\mi-juego.exe" autocomplete="off">
+    <label for="ne-name">Nombre (opcional)</label><input class="f" id="ne-name">
+    <label for="ne-desc">Para qué sirve (opcional)</label><input class="f" id="ne-desc">
+    <div class="acts"><button type="button" data-close>Cancelar</button><button type="submit" class="main">Guardar enlace</button></div><p class="msg" aria-live="polite"></p></form>
+  <form id="f-puente" hidden><h4 id="pu-title">Puente</h4>
+    <p class="msg" style="margin:0 0 6px">Antes de dejar un proyecto, escribe dónde quedaste y el próximo paso concreto.</p>
+    <label for="pu-quede">Dónde quedé</label><input class="f" id="pu-quede" required>
+    <label for="pu-sigue">Qué sigue (empieza con un verbo)</label><input class="f" id="pu-sigue" required>
+    <div class="acts"><button type="button" data-close>Cancelar</button><button type="submit" class="main">Guardar puente</button></div><p class="msg" aria-live="polite"></p></form>
+  <form id="f-carpeta" hidden><h4>Nueva carpeta</h4>
+    <label for="nc-name">Nombre</label><input class="f" id="nc-name" required>
+    <label for="nc-dir">Dentro de</label><select class="f" id="nc-dir"></select>
+    <div class="acts"><button type="button" data-close>Cancelar</button><button type="submit" class="main">Crear carpeta</button></div><p class="msg" aria-live="polite"></p></form>
+</div></div>
+<div class="sheet" id="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-t"><div class="panel">
+  <h4 id="ask-t"></h4><p id="ask-p"></p>
+  <div class="acts"><button type="button" id="ask-no">Cancelar</button><button type="button" class="main" id="ask-yes">Sí</button></div></div></div>
+<div class="sheet" id="folder" role="dialog" aria-modal="true" aria-labelledby="fold-t"><div class="panel">
+  <h4 id="fold-t">Elige tu carpeta Mi Centro</h4>
+  <p>Estas son las carpetas llamadas “Mi Centro” en tu Drive. Toca la tuya.</p>
+  <div class="list" id="fold-list"><div class="empty">Buscando…</div></div>
+  <form id="f-fold"><label for="fold-link">O pega el enlace de la carpeta (en Drive: Compartir, Copiar enlace)</label><input class="f" id="fold-link" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off">
+  <div class="acts"><button type="button" data-close>Cancelar</button><button type="submit" class="main">Usar este enlace</button></div><p class="msg" id="fold-msg" aria-live="polite"></p></form>
+</div></div>
+<div class="sheet help" id="help" role="dialog" aria-modal="true" aria-labelledby="help-t"><div class="panel">
+  <h4 id="help-t">Cómo se usa Mi Centro</h4>
+  <ol>
+    <li><strong>Mirar:</strong> Inicio te muestra dónde continuar, lo de hoy, tus proyectos, el siguiente paso de cada uno y lo último que cambió. En el teléfono cambias de sección abajo; en el PC, a la izquierda. Arriba buscas en todo.</li>
+    <li><strong>Atrapar:</strong> toca + y escribe lo que se te ocurra. Va a la bandeja, sin ordenar.</li>
+    <li><strong>Puente:</strong> al dejar un proyecto, toca Puente y anota dónde quedaste y qué sigue. Es lo primero que ves al volver.</li>
+    <li><strong>Revisión:</strong> el domingo, toca Revisión semanal en Inicio. En unos 15 minutos vacías la bandeja, sueltas pendientes que ya no valen y revisas tus puentes.</li>
+    <li><strong>Crear con forma:</strong> en el mismo + hay proyecto, tarea, nota, enlace o carpeta.</li>
+    <li><strong>Enlaces:</strong> pega la dirección de una página o un juego web y se abre al tocarla. Si es algo instalado en tu PC, guarda su ruta: se ve en todos tus equipos, pero se abre en el PC.</li>
+    <li><strong>Cambiar:</strong> toca cualquier archivo y luego Editar. Al guardar, Drive guarda la versión anterior en el historial de versiones del archivo, normalmente por 30 días.</li>
+    <li><strong>Borrar:</strong> abre el archivo y toca Borrar. Siempre te pregunta antes, y el archivo queda 30 días en la papelera de Drive.</li>
+    <li><strong>Sesión:</strong> Google te deja entrar por una hora seguida. Cuando venza, toca Entrar arriba. Mientras tanto ves la última copia guardada en este teléfono.</li>
+  </ol>
+  <p>Todo vive en tu carpeta Mi Centro de Drive, en archivos de texto que también leen Claude, Claude Code, Codex u Obsidian. Esta app es solo una ventana: no guarda tus notas en ningún servidor.</p>
+  <div class="acct"><p class="msg" id="acct-info" style="margin:0"></p>
+    <div class="acts"><button type="button" id="acct-folder">Cambiar carpeta</button><button type="button" id="acct-out">Cerrar sesión</button></div></div>
+  <div class="acts"><button type="button" class="main" data-close>Entendido</button></div></div></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -787,14 +787,26 @@ $('f-nota').onsubmit = e => { e.preventDefault(); runForm(e.target, async () => 
   notice('<p>Nota guardada. La encuentras en Inicio, en Radar, y en Memoria, en ' + esc(($('nn-dir').value === '01-memoria' ? 'Notas' : $('nn-dir').value) || 'Guías de la carpeta') + '.</p>');
   setTimeout(() => openFile(nf.id), 0);
 }); };
-$('f-atrapa').onsubmit = e => { e.preventDefault(); runForm(e.target, async () => {
-  const t = $('at-text').value.trim(); if (!t) return;
+async function catchIdea(t) {
   const n = new Date(), stamp = today() + '-' + pad(n.getHours()) + pad(n.getMinutes());
   const head = t.split('\n')[0].slice(0, 70);
   const pid = await bandejaFolder();
   await createMd(pid, freeName(pid, stamp + '-' + slug(head).slice(0, 40)), '# ' + head + '\n\n' + t + '\n\n(atrapado ' + today() + ' ' + pad(n.getHours()) + ':' + pad(n.getMinutes()) + ' desde la app Mi Centro)\n');
+}
+$('f-atrapa').onsubmit = e => { e.preventDefault(); runForm(e.target, async () => {
+  const t = $('at-text').value.trim(); if (!t) return;
+  await catchIdea(t);
   notice('<p>Guardado en la bandeja. Lo ordenas en la revisión semanal.</p>');
 }); };
+/* Idea rápida de la columna del PC: mismo destino que el botón +, sin abrir nada. */
+$('f-side').onsubmit = async e => {
+  e.preventDefault(); const t = $('sd-text').value.trim(), msg = $('sd-msg'), b = e.target.querySelector('[type=submit]'); if (!t) return;
+  if (!S.files.length) { msg.textContent = 'Espera a que la app lea tu carpeta y vuelve a tocar Guardar.'; return; }
+  b.disabled = true; msg.textContent = 'Guardando en tu Drive…';
+  try { await catchIdea(t); $('sd-text').value = ''; msg.textContent = 'Guardado en la bandeja.'; if (!$('viewer').classList.contains('on') && !/^#(boveda|enfoque)$/.test(location.hash)) route(); }
+  catch (er) { msg.textContent = errText(er); }
+  finally { b.disabled = false; }
+};
 let bridgeTarget = null;
 function openBridge(id) {
   const f = S.files.find(x => x.id === id); if (!f) return;
@@ -1061,6 +1073,7 @@ function pDraw() {
   $('p-today').textContent = 'Hoy: ' + n + (n === 1 ? ' bloque de enfoque terminado' : ' bloques de enfoque terminados');
 }
 function pChip() {
+  mDraw();
   const b = $('pomobtn'); if (!b) return;
   const run = pRun(), s = pLeft(), paused = !run && !P.done && s > 0 && s < P.dur;
   b.classList.toggle('run', run); b.classList.toggle('paused', paused); b.classList.toggle('done', !!P.done);
@@ -1068,6 +1081,36 @@ function pChip() {
   b.setAttribute('aria-label', run ? 'Reloj de enfoque: quedan ' + pFmt(s) : paused ? 'Reloj de enfoque en pausa: ' + pFmt(s) : 'Reloj de enfoque');
   document.title = run ? pFmt(s) + ' · ' + (P.mode === 'descanso' ? 'Descanso' : 'Enfoque') : P.done ? 'Terminó · Mi Centro' : 'Mi Centro';
 }
+/* Reloj chico de la columna del PC: mismo estado que Enfoque. */
+function mHtml() {
+  let seg = '';
+  for (let i = 0; i < 60; i++) { const a = (i + 0.5) * Math.PI / 30, s = Math.sin(a), c = Math.cos(a), f = v => v.toFixed(1); seg += '<line x1="' + f(100 + 70 * s) + '" y1="' + f(100 - 70 * c) + '" x2="' + f(100 + 88 * s) + '" y2="' + f(100 - 88 * c) + '"/>'; }
+  return '<div class="mhead"><h3>Enfoque</h3><a href="#enfoque">Abrir ' + ic('chev') + '</a></div>' +
+    '<div class="mdev"><svg id="m-dial" viewBox="0 0 200 200" role="img" aria-label="Reloj de enfoque"><g id="m-seg">' + seg + '</g><text id="m-mode" x="100" y="80" aria-hidden="true"></text><text id="m-time" x="100" y="116"></text><text id="m-sub" x="100" y="138" aria-hidden="true"></text></svg></div>' +
+    '<div class="mbtns"><button type="button" class="mgo" data-mgo>Iniciar</button><button type="button" class="ghost" data-mreset aria-label="Reiniciar reloj">Reiniciar</button></div>' +
+    '<div class="mpre">' + PRESETS.slice(0, 3).map((x, i) => '<button type="button" data-ppre="' + i + '" aria-label="' + esc(x.label) + ' minutos">' + (x.mode === 'descanso' ? 'Pausa ' : '') + x.min + '</button>').join('') + '</div><div id="m-done" aria-live="polite"></div>';
+}
+function mDraw() {
+  const box = $('mini'); if (!box || getComputedStyle($('side2')).display === 'none') return;
+  if (!$('m-seg')) box.innerHTML = mHtml();
+  const run = pRun(), s = pLeft(), lit = s / 60, desc = P.mode === 'descanso', L = $('m-seg').children;
+  for (let i = 0; i < L.length; i++) { const v = Math.max(0, Math.min(1, lit - i)); L[i].setAttribute('class', v > 0 ? 'on' : ''); L[i].style.opacity = v > 0 && v < 1 ? (0.35 + 0.65 * v).toFixed(2) : ''; }
+  box.querySelector('.mdev').classList.toggle('rest', desc);
+  $('m-mode').textContent = P.done ? 'TERMINÓ' : desc ? 'DESCANSO' : 'ENFOQUE';
+  $('m-time').textContent = pFmt(s);
+  $('m-sub').textContent = run ? 'corriendo' : P.done ? '' : s < P.dur && s > 0 ? 'en pausa' : 'listo';
+  $('m-dial').setAttribute('aria-label', 'Reloj de enfoque: ' + pFmt(s) + (run ? ' restantes' : '') + '. Toca para abrir Enfoque.');
+  const go = box.querySelector('[data-mgo]'); go.textContent = run ? 'Pausar' : s > 0 && s < P.dur ? 'Seguir' : 'Iniciar'; go.classList.toggle('pause', run);
+  box.querySelectorAll('[data-ppre]').forEach(b => { const x = PRESETS[+b.dataset.ppre]; b.setAttribute('aria-pressed', x.mode === P.mode && x.min * 60 === P.dur ? 'true' : 'false'); });
+  const dn = $('m-done'), n = pCount(), want = P.done === 'enfoque' ? 'e' + n : P.done === 'descanso' ? 'd' : '';
+  if (dn.dataset.k !== want) {
+    dn.dataset.k = want;
+    if (P.done === 'enfoque') { const big = n % 4 === 0; dn.innerHTML = '<button type="button" class="ghost" data-pnext="descanso" data-min="' + (big ? 15 : 5) + '">Descanso de ' + (big ? 15 : 5) + ' min</button>'; }
+    else if (P.done === 'descanso') { const f = Math.min(60, Math.max(1, P.focus || 25)); dn.innerHTML = '<button type="button" class="ghost" data-pnext="enfoque" data-min="' + f + '">Enfocar ' + f + ' min</button>'; }
+    else dn.innerHTML = '';
+  }
+}
+addEventListener('resize', () => mDraw());
 function pAngle(e) {
   const r = $('p-dial').getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
   let a = Math.atan2(x, -y) * 180 / Math.PI; if (a < 0) a += 360; return a;
@@ -1089,10 +1132,10 @@ document.addEventListener('keydown', e => {
   const k = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1}[e.key]; if (k) { e.preventDefault(); pAdjust(k); }
 });
 document.addEventListener('click', e => {
-  const t = e.target.closest('#p-go,#p-reset,#p-snd,[data-padj],[data-ppre],[data-pnext],#pomobtn'); if (!t) return;
-  if (t.id === 'pomobtn') { location.hash = '#enfoque'; return; }
-  if (t.id === 'p-go') pToggle();
-  else if (t.id === 'p-reset') pReset();
+  const t = e.target.closest('#p-go,#p-reset,#p-snd,[data-padj],[data-ppre],[data-pnext],#pomobtn,[data-mgo],[data-mreset],#m-dial'); if (!t) return;
+  if (t.id === 'pomobtn' || t.id === 'm-dial') { location.hash = '#enfoque'; return; }
+  if (t.id === 'p-go' || t.dataset.mgo !== undefined) pToggle();
+  else if (t.id === 'p-reset' || t.dataset.mreset !== undefined) pReset();
   else if (t.id === 'p-snd') { P.sound = !P.sound; pSave(); if (P.sound) pBeep(1); pDraw(); }
   else if (t.dataset.padj) pAdjust(+t.dataset.padj);
   else if (t.dataset.ppre) { const x = PRESETS[+t.dataset.ppre]; pSet(x.mode, x.min); }

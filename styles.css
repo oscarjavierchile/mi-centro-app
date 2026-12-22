@@ -257,3 +257,33 @@ nav a.pconly{display:none}
 #vault .vnote .txt{white-space:pre-wrap;margin:10px 0 4px;overflow-wrap:anywhere}
 #vault .msg{min-height:1.2em}
 #vaultbtn.run{border-color:var(--acc);color:var(--acc)}
+/* Columna del PC ancho: reloj chico e idea rápida */
+#side2{display:none}
+@media(min-width:1400px){
+  :root{--side2:272px}
+  body{padding-left:calc(var(--side) + var(--side2))}
+  #side2{display:flex;flex-direction:column;gap:16px;position:fixed;top:0;bottom:0;left:var(--side);width:var(--side2);padding:20px 16px;border-right:1px solid var(--line);overflow-y:auto;z-index:4;background:var(--bg)}
+}
+.sbox{border:1px solid var(--line);border-radius:22px;padding:14px}
+.sbox label,.mhead h3{font-size:14px;font-weight:600;color:var(--mute);margin:0 0 8px}
+.mhead{display:flex;align-items:center;margin-bottom:8px}.mhead h3{margin:0}
+.mhead a{margin-left:auto;font-size:13px;color:var(--mute);text-decoration:none;display:inline-flex;align-items:center;gap:2px;min-height:32px}
+.mhead a svg{width:14px;height:14px}
+.mdev{--pon:#f0642c;background:#111;border-radius:28px;padding:8px;border:1px solid light-dark(#111,#2a2a2a)}
+.mdev.rest{--pon:#e8e8e8}
+.mdev svg{display:block;width:100%;height:auto;cursor:pointer;border-radius:50%}
+#m-seg line{stroke:#272727;stroke-width:4}
+#m-seg line.on{stroke:var(--pon)}
+#m-mode{fill:var(--pon);font-size:10px;font-weight:600;letter-spacing:.14em;text-anchor:middle}
+#m-time{fill:#fff;font-size:34px;font-weight:600;text-anchor:middle;font-variant-numeric:tabular-nums}
+#m-sub{fill:#8f8f8f;font-size:10px;text-anchor:middle}
+.mbtns{display:flex;gap:8px;margin-top:10px}
+.mbtns .ghost{flex:1 1 auto;min-height:44px;padding:0 10px;font-size:13px}
+.mgo{flex:1 1 auto;min-height:44px;border:0;border-radius:14px;background:var(--acc);color:var(--onacc);font-weight:600;cursor:pointer;font-size:15px}
+.mgo.pause{background:var(--ink);color:var(--bg)}
+.mpre{display:flex;gap:6px;margin-top:8px}
+.mpre button{flex:1;min-height:36px;border:1px solid var(--line);background:none;border-radius:999px;font-size:13px;cursor:pointer}
+.mpre button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#m-done:empty{display:none}#m-done{margin-top:8px;display:flex}#m-done .ghost{flex:1;min-height:44px}
+#f-side textarea.f{min-height:120px;font-family:inherit;font-size:15px}
+.sbtn{width:100%;margin-top:10px;min-height:44px;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}

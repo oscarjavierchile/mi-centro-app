@@ -9,7 +9,7 @@ Habla directo con Google desde tu teléfono o PC: no hay servidor intermedio y n
 - `manifest.webmanifest`, `sw.js`, `icons/`: para instalarla en el teléfono y abrirla sin internet con la última copia.
 
 ## Cómo funciona
-- Entras con Google (permiso de ver y editar tus archivos de Drive). La sesión dura una hora; luego tocas **Entrar**.
+- Entras con Google (permiso de ver y editar tus archivos de Drive). El permiso dura una hora; cuando vence, la app pide uno nuevo apenas tocas algo que use Drive (guardar, editar, crear, borrar, recargar) y sigue sola. Si la ventana de Google se bloquea, tocas **Entrar**.
 - La primera vez eliges tu carpeta Mi Centro (busca las carpetas con ese nombre, o pegas el enlace).
 - Editar reemplaza el contenido del mismo archivo; Drive guarda la versión anterior en el historial del archivo.
 - Borrar manda a la papelera de Drive (30 días).

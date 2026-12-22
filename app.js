@@ -42,6 +42,19 @@ async function signIn() {
   });
   return new Promise((res, rej) => { pending = {res, rej}; tokenClient.requestAccessToken(); });
 }
+/* Si el permiso de Google venció y tocas algo que necesita Drive (guardar, editar, crear, borrar, recargar),
+   la app pide uno nuevo en ese mismo toque y sigue. Como ya diste permiso, Google suele cerrarlo solo.
+   Sin un toque tuyo (por ejemplo, al volver internet) no abre ninguna ventana. */
+let lastGesture = 0, renewing = null;
+['pointerdown', 'keydown', 'submit', 'click'].forEach(t => document.addEventListener(t, e => { if (e.isTrusted !== false) lastGesture = Date.now(); }, true));
+const gesture = () => (navigator.userActivation && navigator.userActivation.isActive) || Date.now() - lastGesture < 4500;
+async function ensureToken() {
+  if (tokenOk()) return;
+  if (!CLIENT_ID) throw {code: 'no_client'};
+  if (!gesture()) throw {code: 'auth'};
+  if (!renewing) renewing = signIn().then(() => { authUi(); if (/sesión de Google venció|Entra con tu cuenta/.test($('notice').textContent)) notice(''); }).finally(() => { renewing = null; });
+  try { await renewing; } catch (e) { authUi(); throw e && (e.code === 'denied' || e.code === 'scope_denied' || e.code === 'no_client') ? e : {code: 'auth'}; }
+}
 function signOut() {
   const t = TOK && TOK.t; setTok(null);
   try { if (t && window.google && google.accounts) google.accounts.oauth2.revoke(t, () => {}); } catch (e) {}
@@ -62,13 +75,13 @@ function authUi() {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const qs = o => Object.entries(o).filter(([, v]) => v !== '' && v !== undefined).map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');
 async function api(url, opt = {}, tries = 0) {
-  if (!tokenOk()) throw {code: 'auth'};
+  if (!tokenOk()) await ensureToken();
   if (!navigator.onLine) throw {code: 'offline'};
   const headers = Object.assign({Authorization: 'Bearer ' + TOK.t}, opt.headers || {});
   let res;
   try { res = await fetch(url, {method: opt.method || 'GET', headers, body: opt.body}); }
   catch (e) { if (tries < 2) { await sleep(800 * (tries + 1)); return api(url, opt, tries + 1); } throw {code: 'offline'}; }
-  if (res.status === 401) { setTok(null); authUi(); throw {code: 'auth'}; }
+  if (res.status === 401) { setTok(null); authUi(); if (!opt.renewed && gesture()) { await ensureToken(); return api(url, Object.assign({}, opt, {renewed: true}), tries); } throw {code: 'auth'}; }
   if (!res.ok) {
     let j = null; try { j = await res.json(); } catch (e) {}
     const reason = j && j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason || '';
@@ -578,6 +591,7 @@ async function listTree() {
 async function sync() {
   if (busy) return;
   if (!CLIENT_ID) { notice(explain({code: 'no_client'})); return; }
+  if (!tokenOk() && gesture()) { try { await ensureToken(); } catch (e) {} }
   if (!tokenOk()) { notice(explain({code: S.files.length ? 'expired' : 'login'})); authUi(); route(); return; }
   if (!ROOT) { chooseFolder(); return; }
   busy = true; notice(''); setSync('Leyendo Drive…'); $('reload').disabled = true; route();
@@ -1406,6 +1420,7 @@ document.addEventListener('click', async e => {
     else if (act === 'upload') {
       const inp = $('v-file'), file = inp && inp.files && inp.files[0];
       if (!file) return vSay('Elige un archivo primero.');
+      await ensureToken();
       if (file.size > VMAXF) return vSay('Ese archivo pesa ' + vSize(file.size) + '. El máximo es 25 MB.');
       t.disabled = true; vSay('Cifrando ' + file.name + '…');
       const bytes = await vSealBytes(V.dek, await file.arrayBuffer());

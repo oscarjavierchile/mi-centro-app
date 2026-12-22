@@ -57,6 +57,7 @@
   <div id="sh-menu"><h4 id="sh-title">Atrapa una idea</h4>
   <form class="catch" id="f-atrapa"><label for="at-text" style="margin:0">Escribe o dicta. Va a tu bandeja, sin elegir dónde.</label><textarea class="f" id="at-text" required></textarea><button type="submit">Guardar en la bandeja</button><p class="msg" aria-live="polite" style="margin:0"></p></form>
   <h4 style="font-size:17px;margin:6px 0 10px">O crea algo con forma</h4><div class="choices">
+    <button type="button" data-new="tarjeta">Tarjeta en Inicio<span>Un cuadro con enlace y texto, que armas tú</span></button>
     <button type="button" data-new="proyecto">Proyecto<span>Una ficha con qué es y su siguiente paso</span></button>
     <button type="button" data-new="tarea">Tarea<span>Un pendiente con fecha y prioridad</span></button>
     <button type="button" data-new="nota">Nota<span>Un archivo de texto en la carpeta que elijas</span></button>
@@ -89,10 +90,27 @@
     <label for="pu-quede">Dónde quedé</label><input class="f" id="pu-quede" required>
     <label for="pu-sigue">Qué sigue (empieza con un verbo)</label><input class="f" id="pu-sigue" required>
     <div class="acts"><button type="button" data-close>Cancelar</button><button type="submit" class="main">Guardar puente</button></div><p class="msg" aria-live="polite"></p></form>
+  <form id="f-tarjeta" hidden><h4 id="kt-h">Nueva tarjeta</h4><input type="hidden" id="kt-id">
+    <label for="kt-title">Título</label><input class="f" id="kt-title" placeholder="Por ejemplo: Evoluciones del día" autocomplete="off">
+    <label for="kt-url">Enlace (opcional)</label><input class="f" id="kt-url" type="url" inputmode="url" placeholder="https://docs.google.com/…" autocomplete="off">
+    <p class="hint">Pega el enlace de tu documento. Al tocar la tarjeta se abre en el navegador; la app no lee lo que hay adentro.</p>
+    <div id="kt-textrow"><label for="kt-text">Texto (opcional)</label><textarea class="f" id="kt-text" style="min-height:110px" placeholder="Lo que quieras anotar. Empieza una línea con - [ ] para hacer una lista de chequeo."></textarea>
+    <p class="hint">Después escribes directo en la tarjeta: tócala en el Inicio.</p></div>
+    <fieldset class="pick"><legend>Color</legend><div class="swatches"><label class="swl"><input type="radio" name="kt-color" value="blanco" checked><span class="sw" data-c="blanco"></span><span class="swn">Blanco</span></label><label class="swl"><input type="radio" name="kt-color" value="gris"><span class="sw" data-c="gris"></span><span class="swn">Gris</span></label><label class="swl"><input type="radio" name="kt-color" value="negro"><span class="sw" data-c="negro"></span><span class="swn">Negro</span></label><label class="swl"><input type="radio" name="kt-color" value="naranja"><span class="sw" data-c="naranja"></span><span class="swn">Naranja</span></label><label class="swl"><input type="radio" name="kt-color" value="verde"><span class="sw" data-c="verde"></span><span class="swn">Verde</span></label><label class="swl"><input type="radio" name="kt-color" value="azul"><span class="sw" data-c="azul"></span><span class="swn">Azul</span></label></div></fieldset>
+    <fieldset class="pick"><legend>Ícono</legend><div class="icons"><label class="icl" title="Automático"><input type="radio" name="kt-icon" value="" checked><span class="icb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 4.6L18 10l-4.2 1.4L12 16l-1.8-4.6L6 10l4.2-1.4z"/></svg><span class="sr">Automático</span></span></label><label class="icl" title="Documento"><input type="radio" name="kt-icon" value="doc"><span class="icb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/></svg><span class="sr">Documento</span></span></label><label class="icl" title="Enlace"><input type="radio" name="kt-icon" value="link"><span class="icb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="sr">Enlace</span></span></label><label class="icl" title="Lista"><input type="radio" name="kt-icon" value="check"><span class="icb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span class="sr">Lista</span></span></label><label class="icl" title="Escribir"><input type="radio" name="kt-icon" value="pen"><span class="icb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/></svg><span class="sr">Escribir</span></span></label><label class="icl" title="Agenda"><input type="radio" name="kt-icon" value="cal"><span class="icb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="sr">Agenda</span></span></label><label class="icl" title="Carpeta"><input type="radio" name="kt-icon" value="folder"><span class="icb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="sr">Carpeta</span></span></label><label class="icl" title="Salud"><input type="radio" name="kt-icon" value="pulse"><span class="icb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg><span class="sr">Salud</span></span></label><label class="icl" title="Estrella"><input type="radio" name="kt-icon" value="star"><span class="icb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/></svg><span class="sr">Estrella</span></span></label></div></fieldset>
+    <label for="kt-img">Imagen propia (opcional)</label><input class="f" id="kt-img" type="url" inputmode="url" placeholder="Enlace https a una imagen, o a una imagen de tu Drive" autocomplete="off">
+    <p class="hint">Va en lugar del ícono. Sirve para pixel art: se ve nítida, sin difuminar.</p>
+    <div class="acts"><button type="button" data-close>Cancelar</button><button type="submit" class="main" id="kt-save">Agregar tarjeta</button></div><p class="msg" aria-live="polite"></p></form>
   <form id="f-carpeta" hidden><h4>Nueva carpeta</h4>
     <label for="nc-name">Nombre</label><input class="f" id="nc-name" required>
     <label for="nc-dir">Dentro de</label><select class="f" id="nc-dir"></select>
     <div class="acts"><button type="button" data-close>Cancelar</button><button type="submit" class="main">Crear carpeta</button></div><p class="msg" aria-live="polite"></p></form>
+</div></div>
+<div class="sheet" id="korder" role="dialog" aria-modal="true" aria-labelledby="ko-t"><div class="panel">
+  <h4 id="ko-t">Ordenar tu Inicio</h4>
+  <p>Sube, baja o esconde los bloques. Se guarda en tu Drive, así el Inicio se ve igual en el teléfono y en el PC.</p>
+  <div class="list" id="ko-list"></div>
+  <div class="acts"><button type="button" data-close>Cancelar</button><button type="button" class="main" id="ko-save">Guardar orden</button></div><p class="msg" id="ko-msg" aria-live="polite"></p>
 </div></div>
 <div class="sheet" id="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-t"><div class="panel">
   <h4 id="ask-t"></h4><p id="ask-p"></p>
@@ -108,6 +126,7 @@
   <h4 id="help-t">Cómo se usa Mi Centro</h4>
   <ol>
     <li><strong>Mirar:</strong> Inicio te muestra dónde continuar, lo de hoy, tus proyectos, el siguiente paso de cada uno y lo último que cambió. En el teléfono cambias de sección abajo; en el PC, a la izquierda. Arriba buscas en todo.</li>
+    <li><strong>Tus tarjetas:</strong> en Inicio toca Agregar tarjeta, ponle título y pega el enlace de un documento. Al tocar Abrir, ese documento se abre en el navegador. Toca el texto de una tarjeta para escribir en ella; con - [ ] haces una lista de chequeo. Con los tres puntos la editas, la mueves o la borras; en el PC también la arrastras por los puntitos. Ordenar Inicio sube, baja o esconde los bloques.</li>
     <li><strong>Atrapar:</strong> toca + y escribe lo que se te ocurra. Va a la bandeja, sin ordenar.</li>
     <li><strong>Puente:</strong> al dejar un proyecto, toca Puente y anota dónde quedaste y qué sigue. Es lo primero que ves al volver.</li>
     <li><strong>Revisión:</strong> el domingo, toca Revisión semanal en Inicio. En unos 15 minutos vacías la bandeja, sueltas pendientes que ya no valen y revisas tus puentes.</li>

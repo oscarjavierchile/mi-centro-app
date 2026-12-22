@@ -149,7 +149,8 @@ function inline(s) {
   s = esc(s).replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
        .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
-       .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+       .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+       .replace(/(^|[\s(])(https:\/\/[^\s<"]*[^\s<".,;:)!?])/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => '<code>' + codes[+i] + '</code>');
 }
 function render(md) {
@@ -338,11 +339,21 @@ const ICONS = {
   pc: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   radar: '<path d="M4 17a8 8 0 0 1 16 0M7.5 17a4.5 4.5 0 0 1 9 0"/><circle cx="12" cy="17" r="1"/>',
   log: '<path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/>',
-  lock: '<rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
+  lock: '<rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  doc: '<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/>',
+  check: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  pen: '<path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/>',
+  pulse: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+  dots: '<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>',
+  grip: '<circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>',
+  out: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'
 };
 const ic = n => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || '') + '</svg>';
 function vInicio() {
-  const n = userName(), g = groupTasks(tasks());
+  const n = userName(), g = groupTasks(tasks()), K = kModel();
   const d = new Date().toLocaleDateString('es-CL', {weekday: 'long', day: 'numeric', month: 'long'});
   const urgent = [...g.late, ...g.today];
   const gd = guardian(), BJ = bandeja(), AP = activeProjects(), sunday = new Date().getDay() === 0;
@@ -403,17 +414,28 @@ function vInicio() {
 
   const box = (cls, title, right, inner) => '<section class="box ' + cls + '"><div class="bh"><h3>' + title + '</h3>' + (right || '') + '</div>' + inner + '</section>';
   const all = h => '<a href="' + h + '">Ver todo ' + ic('chev') + '</a>';
-  return '<h2 class="hi">Hola' + (n ? ', ' + esc(n) : '') + '</h2><p class="sub">' + esc(d.charAt(0).toUpperCase() + d.slice(1)) + '</p><div class="dash">' +
-    '<section class="box cont s7">' + cont + '</section>' +
-    box('hoy s5', 'Para hoy', '<span class="chip">' + ic('cal') + 'Hoy</span>', hoy) +
-    box('s7', 'Proyectos', all('#proyectos'), proj ? '<div class="tiles">' + proj + '</div>' : '<p class="mutd">No hay proyectos activos. Toca + para crear uno.</p>') +
-    box('s5', 'Siguiente paso', '', nx || '<p class="mutd">Cuando tengas proyectos activos, aquí ves qué sigue en cada uno.</p>') +
-    box('s7', 'Accesos rápidos', all('#enlaces'), QL.length ? '<div class="quick">' + QL.map(qk).join('') + '</div>' : '<p class="mutd">Aún no hay enlaces. Toca + y luego Enlace.</p>') +
-    box('rev s5', 'Revisión semanal', sunday ? '<span class="chip acc">Hoy es domingo</span>' : '',
+  const parts = {
+    tarjetas: sp => kSection(K, sp),
+    continuar: sp => '<section class="box cont ' + sp + '">' + cont + '</section>',
+    hoy: sp => box('hoy ' + sp, 'Para hoy', '<span class="chip">' + ic('cal') + 'Hoy</span>', hoy),
+    proyectos: sp => box(sp, 'Proyectos', all('#proyectos'), proj ? '<div class="tiles">' + proj + '</div>' : '<p class="mutd">No hay proyectos activos. Toca + para crear uno.</p>'),
+    siguiente: sp => box(sp, 'Siguiente paso', '', nx || '<p class="mutd">Cuando tengas proyectos activos, aquí ves qué sigue en cada uno.</p>'),
+    accesos: sp => box(sp, 'Accesos rápidos', all('#enlaces'), QL.length ? '<div class="quick">' + QL.map(qk).join('') + '</div>' : '<p class="mutd">Aún no hay enlaces. Toca + y luego Enlace.</p>'),
+    revision: sp => box('rev ' + sp, 'Revisión semanal', sunday ? '<span class="chip acc">Hoy es domingo</span>' : '',
       '<p class="num">' + BJ.length + '</p><p class="mutd">' + (BJ.length === 1 ? 'cosa en la bandeja' : 'cosas en la bandeja') + ' · ' + (lastRevDate ? 'última revisión ' + esc(fmtDay(lastRevDate)) : 'aún no has hecho una') + '</p>' +
-      '<p>Unos 15 minutos: vaciar la bandeja, soltar pendientes y revisar puentes.</p><button class="ghost go" type="button" data-go="revision">Empezar revisión ' + ic('chev') + '</button>') +
-    box('s7', ic('radar') + 'Radar', '', rad || '<p class="mutd">Aún no hay notas. Toca + y luego Nota.</p>') +
-    box('s5', ic('log') + 'Bitácora', '', B.length ? B.map(l => '<div class="bl">' + esc(l) + '</div>').join('') : '<p class="mutd">La bitácora está vacía.</p>') +
+      '<p>Unos 15 minutos: vaciar la bandeja, soltar pendientes y revisar puentes.</p><button class="ghost go" type="button" data-go="revision">Empezar revisión ' + ic('chev') + '</button>'),
+    radar: sp => box(sp, ic('radar') + 'Radar', '', rad || '<p class="mutd">Aún no hay notas. Toca + y luego Nota.</p>'),
+    bitacora: sp => box(sp, ic('log') + 'Bitácora', '', B.length ? B.map(l => '<div class="bl">' + esc(l) + '</div>').join('') : '<p class="mutd">La bitácora está vacía.</p>')
+  };
+  /* El orden y lo escondido los decide Oscar (00-alma/inicio.md). Los bloques se juntan de a dos: ancho y angosto. */
+  const vis = K.order.filter(k => parts[k] && !K.hidden.has(k)), span = {};
+  for (let i = 0; i < vis.length; i++) {
+    const k = vis[i]; if (k === 'tarjetas') { span[k] = 's12'; continue; }
+    const nx2 = vis[i + 1]; if (nx2 && nx2 !== 'tarjetas') { span[k] = 's7'; span[nx2] = 's5'; i++; } else span[k] = 's12';
+  }
+  return '<div class="hirow"><div><h2 class="hi">Hola' + (n ? ', ' + esc(n) : '') + '</h2><p class="sub">' + esc(d.charAt(0).toUpperCase() + d.slice(1)) + '</p></div>' +
+    '<button class="ghost" type="button" data-korder>' + ic('grid') + 'Ordenar Inicio</button></div><div class="dash">' +
+    (vis.length ? vis.map(k => parts[k](span[k])).join('') : '<section class="box s12"><p class="mutd">Escondiste todos los bloques. Toca Ordenar Inicio para volver a mostrarlos.</p></section>') +
     '</div>';
 }
 function bridgeHtml(p) {
@@ -510,8 +532,10 @@ function route() {
     const why = !CLIENT_ID ? 'Falta conectar la app con tu cuenta de Google.' : busy ? 'Leyendo tu carpeta de Drive…' : !tokenOk() ? 'Entra con tu cuenta de Google para ver tu carpeta.' : !ROOT ? 'Elige tu carpeta Mi Centro.' : 'Todavía no hay nada leído de tu carpeta.';
     $('view').innerHTML = '<h2>Mi Centro</h2><p class="sub">' + why + '</p>'; return;
   }
-  fileIndex.clear(); taskKeys = []; linkKeys = [];
+  fileIndex.clear(); taskKeys = []; linkKeys = []; kKeys = [];
+  const kf = kFocus();
   $('view').innerHTML = v === 'buscar' ? vBuscar(q) : VIEWS[v]();
+  if (v === 'inicio') kAfter(kf);
 }
 
 /* ---------- Visor de archivo ---------- */
@@ -724,10 +748,10 @@ function fillSelects() {
 function startNew(kind) {
   if (!S.files.length) { notice('<p>Para crear cosas, la app tiene que haber leído tu carpeta. Toca Recargar.</p>'); closeSheets(); return; }
   fillSelects(); $('sh-menu').hidden = true; $('f-atrapa').hidden = true;
-  ['proyecto', 'tarea', 'nota', 'enlace', 'carpeta', 'puente'].forEach(k => { $('f-' + k).hidden = k !== kind; $('f-' + k).querySelector('.msg').textContent = ''; });
+  ['proyecto', 'tarea', 'nota', 'enlace', 'carpeta', 'puente', 'tarjeta'].forEach(k => { $('f-' + k).hidden = k !== kind; $('f-' + k).querySelector('.msg').textContent = ''; });
   const first = $('f-' + kind).querySelector('input,textarea'); if (first) first.focus();
 }
-function resetSheet() { $('sh-menu').hidden = false; ['proyecto', 'tarea', 'nota', 'enlace', 'carpeta', 'puente'].forEach(k => { $('f-' + k).hidden = true; $('f-' + k).reset(); }); $('f-atrapa').hidden = false; }
+function resetSheet() { $('sh-menu').hidden = false; ['proyecto', 'tarea', 'nota', 'enlace', 'carpeta', 'puente', 'tarjeta'].forEach(k => { $('f-' + k).hidden = true; $('f-' + k).reset(); }); $('f-atrapa').hidden = false; }
 async function runForm(form, work) {
   const msg = form.querySelector('.msg'), btn = form.querySelector('[type=submit]');
   btn.disabled = true; msg.textContent = 'Guardando en tu Drive…';
@@ -766,7 +790,7 @@ $('acct-out').onclick = async () => {
   signOut(); authUi(); notice(explain({code: 'login'}));
 };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { closeSheets(); resetSheet(); });
-document.querySelectorAll('[data-new]').forEach(b => b.onclick = () => startNew(b.dataset.new));
+document.querySelectorAll('[data-new]').forEach(b => b.onclick = () => b.dataset.new === 'tarjeta' ? kOpenForm('') : startNew(b.dataset.new));
 document.querySelectorAll('.sheet').forEach(sh => sh.addEventListener('click', e => { if (e.target === sh && sh.id !== 'ask') { closeSheets(); resetSheet(); } }));
 $('f-proyecto').onsubmit = e => { e.preventDefault(); runForm(e.target, async () => {
   const name = $('np-name').value.trim(), que = $('np-que').value.trim(), nx = $('np-next').value.trim(), d = today();
@@ -1490,6 +1514,321 @@ document.addEventListener('click', async e => {
     }
   } catch (er) { t.disabled = false; vSay(vErr(er)); }
 });
+
+/* ---------- Tarjetas del Inicio: las armas tú ----------
+   Viven en 00-alma/inicio.md, en Markdown que también leen las otras IA:
+   cada tarjeta es "## Título", debajo enlace:, imagen:, color:, icono: e id:, una línea en blanco y el texto libre.
+   El enlace solo se abre en una pestaña nueva: la app no lee ni copia lo que hay en ese documento. */
+const KDIR = '00-alma', KNAME = 'inicio.md';
+const KSECS = [['tarjetas', 'Mis tarjetas'], ['continuar', 'Continuar'], ['hoy', 'Para hoy'], ['proyectos', 'Proyectos'], ['siguiente', 'Siguiente paso'],
+  ['accesos', 'Accesos rápidos'], ['revision', 'Revisión semanal'], ['radar', 'Radar'], ['bitacora', 'Bitácora']];
+const KCOLORS = [['blanco', 'Blanco'], ['gris', 'Gris'], ['negro', 'Negro'], ['naranja', 'Naranja'], ['verde', 'Verde'], ['azul', 'Azul']];
+const KICONS = [['doc', 'Documento'], ['link', 'Enlace'], ['check', 'Lista'], ['pen', 'Escribir'], ['cal', 'Agenda'], ['folder', 'Carpeta'], ['pulse', 'Salud'], ['star', 'Estrella']];
+const KINTRO = '# Mi Inicio\n\nLas tarjetas que Oscar arma en el Inicio de la app Mi Centro, en el orden en que se ven.\n' +
+  'Cada tarjeta empieza con `## Título`. Justo debajo van `enlace:`, `imagen:` (opcional, un ícono propio), `color:`, `icono:` e `id:`, luego una línea en blanco y el texto libre (Markdown; `- [ ]` para listas de chequeo).\n' +
+  'Arriba, `secciones` dice el orden de los bloques del Inicio y `ocultas` los que Oscar escondió.\n' +
+  'Los enlaces solo los abre Oscar: ninguna IA necesita abrir esos documentos. Si una IA edita este archivo, mantiene este formato y anota el cambio en la bitácora.\n';
+let kKeys = [], KED = null, KDRAG = null, KORD = null, kWarned = false;
+try { KED = JSON.parse(localStorage.getItem(KEY + '.kdraft') || 'null'); } catch (e) {}
+const kSaveDraft = () => { try { if (KED) localStorage.setItem(KEY + '.kdraft', JSON.stringify(KED)); else localStorage.removeItem(KEY + '.kdraft'); } catch (e) {} };
+const kFile = () => byName(KDIR, KNAME);
+const kHash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.codePointAt(0)) >>> 0; return h.toString(36); };
+const kNewId = () => 'k' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 5);
+const kList = v => String(v || '').split(',').map(x => norm(x).trim()).filter(Boolean);
+const kHttps = u => /^https:\/\/[^\s<>"]+$/i.test(u || '');
+function kParse(md) {
+  const {meta, body} = front(String(md || '').replace(/\r\n/g, '\n'));
+  const known = KSECS.map(x => x[0]), order = kList(meta.secciones).filter(k => known.includes(k));
+  known.forEach(k => { if (!order.includes(k)) order.splice(k === 'tarjetas' ? 0 : order.length, 0, k); });
+  const hidden = new Set(kList(meta.ocultas).filter(k => known.includes(k)));
+  const cards = [], L = body.split('\n'); let c = null, inMeta = false;
+  L.forEach(l => {
+    const h = /^##\s+(.*)$/.exec(l);
+    if (h) { c = {title: h[1].trim(), url: '', img: '', color: 'blanco', icon: '', id: '', lines: []}; cards.push(c); inMeta = true; return; }
+    if (!c) return;
+    if (inMeta) {
+      const m = /^\s*(?:[-*]\s+)?(enlace|imagen|color|icono|id):\s*(.*)$/i.exec(l);
+      if (m) { const k = m[1].toLowerCase(), v = m[2].trim(); if (k === 'enlace') c.url = v; else if (k === 'imagen') c.img = v; else if (k === 'color') c.color = norm(v) || 'blanco'; else if (k === 'icono') c.icon = norm(v); else c.id = v.replace(/[^\w-]/g, ''); return; }
+      inMeta = false; if (!l.trim()) return;
+    }
+    c.lines.push(l);
+  });
+  cards.forEach((x, i) => {
+    while (x.lines.length && !x.lines[x.lines.length - 1].trim()) x.lines.pop();
+    x.body = x.lines.join('\n'); delete x.lines;
+    if (!x.id) x.id = 'k' + kHash(i + '|' + x.title);
+    if (!KCOLORS.some(k => k[0] === x.color)) x.color = 'blanco';
+  });
+  return {order, hidden, cards, meta};
+}
+function kWrite(m) {
+  const one = s => String(s || '').replace(/\s*\n\s*/g, ' ').trim();
+  let md = '---\nsecciones: ' + m.order.join(', ') + '\nocultas: ' + [...m.hidden].join(', ') + '\nactualizado: ' + today() + '\npor: Oscar (app Mi Centro)\n---\n\n' + KINTRO;
+  m.cards.forEach(c => {
+    md += '\n## ' + (one(c.title) || 'Sin título') + '\n';
+    if (c.url) md += 'enlace: ' + one(c.url) + '\n';
+    if (c.img) md += 'imagen: ' + one(c.img) + '\n';
+    md += 'color: ' + (c.color || 'blanco') + '\n';
+    if (c.icon) md += 'icono: ' + c.icon + '\n';
+    md += 'id: ' + c.id + '\n';
+    const b = String(c.body || '').replace(/\r\n/g, '\n').replace(/^#{1,2}(\s)/gm, '###$1').replace(/\s+$/, '');
+    if (b) md += '\n' + b + '\n';
+  });
+  return md;
+}
+const kModel = () => kParse(txt(kFile()));
+/* Cada cambio relee el archivo recién bajado de Drive, cambia solo lo tuyo y lo guarda. */
+async function kChange(fn) {
+  let f = kFile();
+  if (!f) {
+    let pid = folderId(KDIR); if (!pid) pid = (await createFolder(ROOT, KDIR)).id;
+    const q = "name = '" + KNAME + "' and '" + pid.replace(/[^\w-]/g, '') + "' in parents and trashed = false";
+    const found = await api(API + '/files?' + qs({q, pageSize: 5, fields: 'files(' + FIELDS + ')'}));
+    if (found.files && found.files[0]) { f = slim(found.files[0]); f.parentId = pid; S.files.push(f); }
+    else {
+      const m = kParse(''); fn(m); await createMd(pid, KNAME, kWrite(m));
+      vLog('- ' + today() + ' · Oscar (app Mi Centro) · Creó sus tarjetas del Inicio · ' + KDIR + '/' + KNAME);
+      return;
+    }
+  }
+  mustEdit(f, KDIR + '/' + KNAME);
+  const now = await freshText(f), m = kParse(now);
+  if (fn(m) === false) return;
+  const next = kWrite(m); if (next === now) return;
+  await replaceFile(Object.assign({}, f, {modifiedTime: ''}), next);
+}
+const kFind = (m, id) => { const c = m.cards.find(x => x.id === id); if (!c) throw {message: 'Esa tarjeta cambió en otro equipo. Toca Recargar.'}; return c; };
+function kHost(u) {
+  try {
+    const x = new URL(u), h = x.hostname.replace(/^www\./, '');
+    if (h === 'docs.google.com') return /^\/spreadsheets/.test(x.pathname) ? 'Hojas de cálculo de Google' : /^\/presentation/.test(x.pathname) ? 'Presentaciones de Google' : /^\/forms/.test(x.pathname) ? 'Formularios de Google' : 'Documentos de Google';
+    if (h === 'drive.google.com') return 'Google Drive';
+    return h;
+  } catch (e) { return ''; }
+}
+const kDefIcon = c => c.icon || (/docs\.google\.com|drive\.google\.com/.test(c.url) ? 'doc' : c.url ? 'link' : /^\s*[-*]\s+\[[ xX]\]/m.test(c.body) ? 'check' : 'pen');
+/* Imagen propia (por ejemplo pixel art): un enlace https a la imagen, o un archivo de tu Drive. */
+const kImgs = new Map();
+const kDriveId = u => { const m = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([\w-]{10,})/.exec(u || '') || /^drive:([\w-]{10,})$/.exec(u || ''); return m ? m[1] : ''; };
+function kImgTag(c) {
+  if (!c.img) return '';
+  const did = kDriveId(c.img), cached = did && kImgs.get(did);
+  if (did) return '<img class="kimg" alt="" data-kdimg="' + esc(did) + '"' + (cached && cached !== 'x' ? ' src="' + esc(cached) + '"' : '') + '>';
+  if (kHttps(c.img)) return '<img class="kimg" alt="" src="' + esc(c.img) + '" referrerpolicy="no-referrer" loading="lazy">';
+  return '';
+}
+async function kLoadImgs() {
+  for (const el of document.querySelectorAll('img[data-kdimg]:not([src])')) {
+    const id = el.dataset.kdimg; if (kImgs.get(id) === 'x' || !tokenOk()) continue;
+    try {
+      if (!kImgs.has(id)) { kImgs.set(id, 'x'); const m = await getMeta(id); if (!/^image\//.test(m.mimeType || '') || Number(m.size || 0) > 2e6) continue; kImgs.set(id, URL.createObjectURL(new Blob([await api(API + '/files/' + encodeURIComponent(id) + '?alt=media', {bin: true})], {type: m.mimeType}))); }
+      const u = kImgs.get(id); if (u && u !== 'x') document.querySelectorAll('img[data-kdimg="' + id + '"]').forEach(i => { i.src = u; });
+    } catch (e) {}
+  }
+}
+function kBody(c) {
+  const L = String(c.body || '').split('\n'); let h = '', buf = [], n = 0;
+  const flush = () => { if (buf.join('').trim()) h += '<div class="md">' + render(buf.join('\n')) + '</div>'; buf = []; };
+  L.forEach(l => {
+    const m = /^\s*[-*]\s+\[( |x|X)\]\s*(.*)$/.exec(l);
+    if (!m) { buf.push(l); return; }
+    flush(); const k = kKeys.push({id: c.id, n: n++, line: l}) - 1, on = m[1] !== ' ';
+    h += '<label class="kchk' + (on ? ' on' : '') + '"><input type="checkbox" data-kchk="' + k + '"' + (on ? ' checked' : '') + '><span>' + inline(m[2]) + '</span></label>';
+  });
+  flush(); return h;
+}
+function kCard(c, i, total) {
+  const link = kHttps(c.url) ? c.url : '', icon = kImgTag(c) || '<span class="kic">' + ic(kDefIcon(c)) + '</span>';
+  const title = link ? '<a class="kt" href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(c.title) + '</a>' : '<b class="kt">' + esc(c.title) + '</b>';
+  let h = '<article class="kcard" data-c="' + esc(c.color) + '" data-kid="' + esc(c.id) + '"><div class="kh">' + icon + title +
+    '<span class="kdrag" draggable="true" title="Arrastra para mover" aria-hidden="true">' + ic('grip') + '</span>' +
+    '<details class="kmenu"><summary aria-label="Opciones de ' + esc(c.title) + '">' + ic('dots') + '</summary><div class="kpop">' +
+    '<button type="button" data-kedit="' + esc(c.id) + '">Editar tarjeta</button>' +
+    (i > 0 ? '<button type="button" data-kmove="' + esc(c.id) + '" data-d="-1">Mover antes</button>' : '') +
+    (i < total - 1 ? '<button type="button" data-kmove="' + esc(c.id) + '" data-d="1">Mover después</button>' : '') +
+    '<button type="button" class="kdanger" data-kdel="' + esc(c.id) + '">Borrar tarjeta</button></div></details></div>';
+  if (link) h += '<a class="kopen" href="' + esc(link) + '" target="_blank" rel="noopener">' + ic('out') + '<span>Abrir<small>' + esc(kHost(link)) + '</small></span></a>';
+  else if (c.url) h += '<p class="mutd">Este enlace no empieza con https://, por eso no se abre desde aquí: ' + esc(c.url) + '</p>';
+  if (KED && KED.id === c.id) {
+    h += '<div class="ked"><textarea class="f kta" data-kta="' + esc(c.id) + '" aria-label="Texto de ' + esc(c.title) + '" placeholder="Escribe aquí. Para una lista de chequeo, empieza la línea con - [ ]">' + esc(KED.v) + '</textarea>' +
+      '<div class="kacts"><button type="button" class="ghost" data-klist>' + ic('check') + 'Lista</button><span class="grow"></span><button type="button" data-kcancel>Cancelar</button><button type="button" class="main" data-ksave="' + esc(c.id) + '">Guardar</button></div><p class="msg kmsg" aria-live="polite"></p></div>';
+  } else {
+    const b = kBody(c);
+    h += '<div class="kbody" data-ktext="' + esc(c.id) + '" title="Toca para escribir">' + (b || '<p class="kph">Toca aquí para escribir…</p>') + '</div>';
+    if (/^\s*[-*]\s+\[[ xX]\]/m.test(c.body)) h += '<form class="kadd" data-kadd="' + esc(c.id) + '"><input class="f" placeholder="Agregar a la lista…" aria-label="Agregar a la lista de ' + esc(c.title) + '" enterkeyhint="done" autocomplete="off"><button type="submit" aria-label="Agregar">' + ic('plus') + '</button></form>';
+  }
+  return h + '</article>';
+}
+function kSection(K, sp) {
+  return '<section class="kwrap ' + sp + '" aria-label="Mis tarjetas"><div class="kgrid">' + K.cards.map((c, i) => kCard(c, i, K.cards.length)).join('') +
+    '<button class="kaddcard" type="button" data-knew>' + ic('plus') + '<b>Agregar tarjeta</b><span>' + (K.cards.length ? 'Otro cuadro con enlace y texto' : 'Pega el enlace de un documento y escribe lo que quieras') + '</span></button></div></section>';
+}
+/* Si estabas escribiendo y la app se redibuja (por ejemplo al terminar de leer Drive), no se pierde nada. */
+function kFocus() { const a = document.activeElement; return a && a.classList && a.classList.contains('kta') ? {s: a.selectionStart, e: a.selectionEnd} : null; }
+function kAfter(kf) {
+  const t = document.querySelector('.kta');
+  if (t) { kGrow(t); if (kf || KED.focus) { t.focus(); const p = kf ? kf.s : t.value.length; try { t.setSelectionRange(p, kf ? kf.e : p); } catch (e) {} KED.focus = false; } }
+  kLoadImgs();
+}
+const kGrow = t => { t.style.height = 'auto'; t.style.height = Math.min(Math.max(t.scrollHeight + 2, 120), 520) + 'px'; };
+function kOpenText(id) {
+  const c = kModel().cards.find(x => x.id === id); if (!c) return;
+  if (KED && KED.id !== id && KED.v !== KED.orig) { notice('<p>Primero guarda o cancela lo que escribías en la otra tarjeta.</p>'); return; }
+  KED = {id, v: c.body, orig: c.body, focus: true}; kSaveDraft(); route();
+}
+async function kRun(btn, msgEl, work) {
+  if (!S.files.length) { notice('<p>Para guardar, la app tiene que haber leído tu carpeta. Toca Recargar.</p>'); return; }
+  if (btn) btn.disabled = true; if (msgEl) msgEl.textContent = 'Guardando en tu Drive…';
+  try { await work(); route(); return true; }
+  catch (er) { if (btn) btn.disabled = false; if (msgEl) msgEl.textContent = errText(er); else { notice('<p>' + esc(errText(er)) + '</p>'); route(); } return false; }
+}
+async function kSaveText(btn) {
+  if (!KED) return;
+  const id = KED.id, v = KED.v.replace(/\s+$/, ''), msg = btn && btn.closest('.ked').querySelector('.kmsg');
+  if (v === String(KED.orig || '').replace(/\s+$/, '')) { KED = null; kSaveDraft(); route(); return; }
+  const ok = await kRun(btn, msg, async () => { await kChange(m => { kFind(m, id).body = v; }); KED = null; kSaveDraft(); });
+  if (!ok && btn) btn.disabled = false;
+}
+function kMove(m, id, to) { const i = m.cards.findIndex(x => x.id === id); if (i < 0) throw {message: 'Esa tarjeta cambió en otro equipo. Toca Recargar.'}; const [c] = m.cards.splice(i, 1); m.cards.splice(Math.max(0, Math.min(to, m.cards.length)), 0, c); }
+/* Formulario de tarjeta (nueva o editar) */
+function kFillForm(c) {
+  $('kt-h').textContent = c ? 'Editar tarjeta' : 'Nueva tarjeta';
+  $('kt-id').value = c ? c.id : ''; $('kt-title').value = c ? c.title : ''; $('kt-url').value = c ? c.url : ''; $('kt-img').value = c ? c.img : '';
+  $('kt-text').value = c ? c.body : ''; $('kt-textrow').hidden = !!c;
+  const col = c ? c.color : 'blanco', icn = c ? c.icon : '';
+  document.querySelectorAll('input[name=kt-color]').forEach(r => { r.checked = r.value === col; });
+  document.querySelectorAll('input[name=kt-icon]').forEach(r => { r.checked = r.value === icn; });
+  $('kt-save').textContent = c ? 'Guardar cambios' : 'Agregar tarjeta';
+}
+function kOpenForm(id) {
+  const c = id ? kModel().cards.find(x => x.id === id) : null;
+  if (id && !c) return;
+  resetSheet(); openSheet('sheet'); startNew('tarjeta'); kFillForm(c); $('kt-title').focus();
+}
+function kCleanUrl(raw, what) {
+  let u = String(raw || '').trim(); if (!u) return '';
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(u) && /^[\w-]+(\.[\w-]+)+(\/|$)/.test(u)) u = 'https://' + u;
+  if (/^http:\/\//i.test(u)) u = 'https://' + u.slice(7);
+  if (!kHttps(u)) throw {message: 'Revisa ' + what + ': tiene que empezar con https:// y no llevar espacios.'};
+  return u;
+}
+$('f-tarjeta').onsubmit = e => { e.preventDefault(); runForm(e.target, async () => {
+  const id = $('kt-id').value, url = kCleanUrl($('kt-url').value, 'el enlace');
+  const imgRaw = $('kt-img').value.trim(), img = /^drive:[\w-]{10,}$/.test(imgRaw) ? imgRaw : kCleanUrl(imgRaw, 'la imagen');
+  let title = $('kt-title').value.trim().replace(/\s*\n\s*/g, ' ');
+  const text = $('kt-text').value.replace(/\s+$/, '');
+  if (!title) title = url ? (/docs\.google\.com\/document/.test(url) ? 'Documento de Google' : kHost(url) || 'Enlace') : '';
+  if (!title && !text) throw {message: 'Escribe al menos un título, un enlace o un texto.'};
+  if (!title) title = text.split('\n')[0].replace(/^\s*[-*]\s+(\[[ xX]\]\s*)?/, '').slice(0, 60) || 'Nota';
+  const color = (document.querySelector('input[name=kt-color]:checked') || {}).value || 'blanco';
+  const icon = (document.querySelector('input[name=kt-icon]:checked') || {}).value || '';
+  await kChange(m => {
+    if (id) Object.assign(kFind(m, id), {title, url, img, color, icon});
+    else m.cards.push({id: kNewId(), title, url, img, color, icon, body: text});
+  });
+  if (location.hash && location.hash !== '#inicio') location.hash = '#inicio';
+}); };
+/* Ordenar los bloques del Inicio */
+function kOrderOpen() {
+  const K = kModel(); KORD = {order: K.order.slice(), hidden: new Set(K.hidden)}; kOrderDraw(); $('ko-msg').textContent = ''; openSheet('korder');
+}
+function kOrderDraw(focusSel) {
+  const name = k => (KSECS.find(x => x[0] === k) || [k, k])[1];
+  $('ko-list').innerHTML = KORD.order.map((k, i) => '<div class="korow' + (KORD.hidden.has(k) ? ' off' : '') + '"><label><input type="checkbox" data-kshow="' + k + '"' + (KORD.hidden.has(k) ? '' : ' checked') + '><span>' + esc(name(k)) + '</span></label>' +
+    '<button type="button" data-kup="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Subir ' + esc(name(k)) + '">↑</button><button type="button" data-kdown="' + i + '"' + (i < KORD.order.length - 1 ? '' : ' disabled') + ' aria-label="Bajar ' + esc(name(k)) + '">↓</button></div>').join('');
+  if (focusSel) { const b = $('ko-list').querySelector(focusSel); if (b && !b.disabled) b.focus(); }
+}
+$('ko-list').addEventListener('click', e => {
+  const u = e.target.closest('[data-kup],[data-kdown]'); if (!u || !KORD) return;
+  const i = +(u.dataset.kup ?? u.dataset.kdown), j = u.dataset.kup !== undefined ? i - 1 : i + 1; if (j < 0 || j >= KORD.order.length) return;
+  [KORD.order[i], KORD.order[j]] = [KORD.order[j], KORD.order[i]];
+  kOrderDraw(u.dataset.kup !== undefined ? '[data-kup="' + j + '"]' : '[data-kdown="' + j + '"]');
+});
+$('ko-list').addEventListener('change', e => { const c = e.target.closest('[data-kshow]'); if (!c || !KORD) return; if (c.checked) KORD.hidden.delete(c.dataset.kshow); else KORD.hidden.add(c.dataset.kshow); c.closest('.korow').classList.toggle('off', !c.checked); });
+$('ko-save').onclick = async () => {
+  if (!KORD) return; const b = $('ko-save'), msg = $('ko-msg');
+  if (!S.files.length) { msg.textContent = 'Espera a que la app lea tu carpeta y vuelve a tocar Guardar.'; return; }
+  b.disabled = true; msg.textContent = 'Guardando en tu Drive…';
+  try { await kChange(m => { m.order = KORD.order.slice(); m.hidden = new Set(KORD.hidden); }); KORD = null; closeSheets(); route(); }
+  catch (er) { msg.textContent = errText(er); }
+  finally { b.disabled = false; }
+};
+/* Toques dentro de las tarjetas */
+$('view').addEventListener('click', async e => {
+  const t = e.target;
+  if (t.closest('[data-knew]')) { kOpenForm(''); return; }
+  if (t.closest('[data-korder]')) { kOrderOpen(); return; }
+  const ed = t.closest('[data-kedit]'); if (ed) { ed.closest('details').open = false; kOpenForm(ed.dataset.kedit); return; }
+  const mv = t.closest('[data-kmove]');
+  if (mv) { const id = mv.dataset.kmove, d = +mv.dataset.d; mv.closest('details').open = false; kRun(null, null, () => kChange(m => { const i = m.cards.findIndex(x => x.id === id); kMove(m, id, i + d); })); return; }
+  const del = t.closest('[data-kdel]');
+  if (del) {
+    del.closest('details').open = false; const c = kModel().cards.find(x => x.id === del.dataset.kdel); if (!c) return;
+    if (!await askYes('¿Borrar la tarjeta ' + c.title + '?', 'Sale de tu Inicio. El documento al que lleva no se toca. Drive guarda la versión anterior de 00-alma/inicio.md en su historial.', 'Sí, borrar')) return;
+    if (KED && KED.id === c.id) { KED = null; kSaveDraft(); }
+    kRun(null, null, () => kChange(m => { m.cards = m.cards.filter(x => x.id !== c.id); })); return;
+  }
+  if (t.closest('[data-kcancel]')) {
+    if (KED && KED.v !== KED.orig && !await askYes('¿Descartar lo que escribiste?', 'Lo que escribiste en esta tarjeta no se guarda.', 'Descartar')) return;
+    KED = null; kSaveDraft(); route(); return;
+  }
+  const sv = t.closest('[data-ksave]'); if (sv) { kSaveText(sv); return; }
+  if (t.closest('[data-klist]')) {
+    const ta = document.querySelector('.kta'); if (!ta) return;
+    const p = ta.selectionStart, v = ta.value, ls = v.lastIndexOf('\n', p - 1) + 1, lineNow = v.slice(ls, (v.indexOf('\n', p) + 1 || v.length + 1) - 1);
+    const ins = lineNow.trim() ? '\n- [ ] ' : '- [ ] ', at = lineNow.trim() ? ls + lineNow.length : ls;
+    ta.value = v.slice(0, at) + ins + v.slice(at); const np = at + ins.length; ta.focus(); ta.setSelectionRange(np, np);
+    KED.v = ta.value; kSaveDraft(); kGrow(ta); return;
+  }
+  const body = t.closest('[data-ktext]');
+  if (body && !t.closest('a,label,input,button')) { kOpenText(body.dataset.ktext); return; }
+});
+$('view').addEventListener('change', e => {
+  const cb = e.target.closest('input[data-kchk]'); if (!cb) return;
+  const x = kKeys[+cb.dataset.kchk]; if (!x) return;
+  cb.disabled = true;
+  kRun(null, null, () => kChange(m => {
+    const c = kFind(m, x.id), L = c.body.split('\n'); let n = -1;
+    const i = L.findIndex(l => /^\s*[-*]\s+\[[ xX]\]/.test(l) && ++n === x.n);
+    if (i < 0 || L[i] !== x.line) throw {message: 'Esa lista cambió en otro equipo. Toca Recargar.'};
+    L[i] = /\[ \]/.test(L[i]) ? L[i].replace('[ ]', '[x]') : L[i].replace(/\[[xX]\]/, '[ ]'); c.body = L.join('\n');
+  }));
+});
+$('view').addEventListener('submit', e => {
+  const f = e.target.closest('form[data-kadd]'); if (!f) return; e.preventDefault();
+  const inp = f.querySelector('input'), v = inp.value.trim().replace(/\s*\n\s*/g, ' '); if (!v) return;
+  const id = f.dataset.kadd; inp.disabled = true;
+  kRun(f.querySelector('button'), null, async () => {
+    await kChange(m => { const c = kFind(m, id); c.body = c.body.replace(/\s+$/, '') + (c.body.trim() ? '\n' : '') + '- [ ] ' + v; });
+    setTimeout(() => { const n = document.querySelector('form[data-kadd="' + id + '"] input'); if (n) n.focus(); }, 0);
+  }).then(ok => { if (!ok) inp.disabled = false; });
+});
+$('view').addEventListener('input', e => { const ta = e.target.closest('.kta'); if (!ta || !KED) return; KED.v = ta.value; kSaveDraft(); kGrow(ta); });
+$('view').addEventListener('keydown', e => {
+  const ta = e.target.closest('.kta'); if (!ta) return;
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); kSaveText(ta.closest('.ked').querySelector('[data-ksave]')); }
+  if (e.key === 'Escape') { e.stopPropagation(); ta.closest('.ked').querySelector('[data-kcancel]').click(); }
+});
+document.addEventListener('click', e => { document.querySelectorAll('details.kmenu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
+/* Arrastrar en el PC (con el mango de puntos). En el teléfono se usa el menú: Mover antes o después. */
+$('view').addEventListener('dragstart', e => {
+  const h = e.target.closest && e.target.closest('.kdrag'); if (!h) return;
+  const card = h.closest('.kcard'); KDRAG = card.dataset.kid; card.classList.add('dragging');
+  try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', KDRAG); e.dataTransfer.setDragImage(card, 24, 24); } catch (er) {}
+});
+const kSide = (card, e) => { const r = card.getBoundingClientRect(), g = card.parentNode.getBoundingClientRect(); return r.width > g.width * .6 ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2; };
+$('view').addEventListener('dragover', e => {
+  if (!KDRAG) return; const card = e.target.closest('.kcard'); if (!card) return; e.preventDefault();
+  document.querySelectorAll('.kcard.dropb,.kcard.dropa').forEach(x => x.classList.remove('dropb', 'dropa'));
+  if (card.dataset.kid !== KDRAG) card.classList.add(kSide(card, e) ? 'dropa' : 'dropb');
+});
+$('view').addEventListener('drop', e => {
+  if (!KDRAG) return; const card = e.target.closest('.kcard'); e.preventDefault();
+  const from = KDRAG; KDRAG = null; if (!card || card.dataset.kid === from) { route(); return; }
+  const after = kSide(card, e), target = card.dataset.kid;
+  kRun(null, null, () => kChange(m => { const c = kFind(m, from); m.cards = m.cards.filter(x => x !== c); const j = m.cards.findIndex(x => x.id === target); if (j < 0) throw {message: 'Esa tarjeta cambió en otro equipo. Toca Recargar.'}; m.cards.splice(after ? j + 1 : j, 0, c); }));
+});
+$('view').addEventListener('dragend', () => { KDRAG = null; document.querySelectorAll('.kcard.dragging,.kcard.dropb,.kcard.dropa').forEach(x => x.classList.remove('dragging', 'dropb', 'dropa')); });
 
 /* ---------- Arranque ---------- */
 showSyncAge(); route(); pArm();

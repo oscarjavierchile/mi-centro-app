@@ -15,6 +15,7 @@ Habla directo con Google desde tu teléfono o PC: no hay servidor intermedio y n
 - Borrar manda a la papelera de Drive (30 días).
 - Una copia de lo leído queda en el navegador de ese equipo, para verla sin internet.
 - **Enfoque**: reloj circular tipo Pomodoro (botón con el reloj arriba, o Enfoque en la barra del PC). Su estado queda solo en el navegador de ese equipo; no escribe nada en Drive.
+- **Bóveda**: claves, notas y archivos privados cifrados con tu clave maestra (botón del candado arriba, o Bóveda en la barra del PC). Se cifra en el navegador con Web Crypto (AES-GCM de 256 bits; la llave sale de la clave maestra con PBKDF2-SHA-256 y 600.000 vueltas) y en Drive, carpeta `12-boveda/`, solo quedan archivos ilegibles. La clave maestra no se guarda en ningún lado; lo descifrado vive solo en la memoria de la pestaña. Se cierra sola a los 5 minutos sin uso, al salir de la sección o al dejar la app en segundo plano. Si se olvida la clave maestra, no hay recuperación.
 
 ## Publicar
 Cualquier hosting de páginas estáticas sirve (Cloudflare Pages, GitHub Pages, Netlify). La dirección publicada

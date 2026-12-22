@@ -233,3 +233,27 @@ nav a.pconly{display:none}
 .pchk{display:flex;align-items:center;gap:10px;font-weight:500;margin:6px 0 0;cursor:pointer;min-height:44px}
 .pchk input{width:20px;height:20px;accent-color:var(--acc)}
 #p-done .note{margin:0}
+/* Bóveda */
+.secret{-webkit-text-security:disc}
+#vault .vtop{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}
+#vault .vtop .seg{margin:0;flex-wrap:wrap}
+#vault .vlockb{flex:0 0 auto;margin-left:auto}
+#vault .vq{margin:0 0 6px}
+#vault .vform{max-width:560px}
+#vault .box.vform{border:1px solid var(--line);border-radius:18px;padding:4px 16px 16px;margin:8px 0 16px}
+#vault .box.vform h3{margin-top:12px}
+#vault .vrow{display:flex;gap:4px;flex-wrap:wrap}
+#vault .vchk{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin-top:16px}
+#vault .vchk input{width:20px;height:20px;flex:none;margin-top:1px}
+#vault .vwarn{border-color:var(--acc)}
+#vault .vcards{margin-top:16px}
+#vault .vdots{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px;overflow-wrap:anywhere}
+#vault .vdots.vshow{color:var(--ink)}
+#vault .cardacts{flex-wrap:wrap}
+#vault .card b a{color:inherit}
+#vault .vnote{border-bottom:1px solid var(--line);padding:12px 0}
+#vault .vnote summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;min-height:32px}
+#vault .vnote summary span{color:var(--mute);font-size:13px;margin-left:auto}
+#vault .vnote .txt{white-space:pre-wrap;margin:10px 0 4px;overflow-wrap:anywhere}
+#vault .msg{min-height:1.2em}
+#vaultbtn.run{border-color:var(--acc);color:var(--acc)}

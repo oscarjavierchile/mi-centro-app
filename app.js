@@ -77,6 +77,7 @@ async function api(url, opt = {}, tries = 0) {
     if (res.status === 404) throw {code: 'not_found', message: 'Drive no encontró ese archivo o carpeta.'};
     throw {message: (j && j.error && j.error.message) || ('Drive respondió ' + res.status)};
   }
+  if (opt.bin) return res.arrayBuffer();
   if (opt.raw) return res.text();
   if (res.status === 204) return {};
   return res.json();
@@ -323,7 +324,8 @@ const ICONS = {
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   pc: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   radar: '<path d="M4 17a8 8 0 0 1 16 0M7.5 17a4.5 4.5 0 0 1 9 0"/><circle cx="12" cy="17" r="1"/>',
-  log: '<path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/>'
+  log: '<path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
 };
 const ic = n => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || '') + '</svg>';
 function vInicio() {
@@ -412,7 +414,7 @@ function bridgeHtml(p) {
     '<div><button type="button" data-bridge="' + esc(p.f.id) + '">' + (p.quede ? 'Actualizar puente' : 'Escribir puente') + '</button><button type="button" data-open="' + esc(p.f.id) + '">Abrir ficha</button></div></div>';
 }
 function recentNotes() {
-  return mdFiles().filter(f => !isTpl(f) && pathOf(f) && !/^(03-tareas|09-registro|10-enlaces|11-bandeja)/.test(pathOf(f)))
+  return mdFiles().filter(f => !isTpl(f) && pathOf(f) && !/^(03-tareas|09-registro|10-enlaces|11-bandeja|12-boveda)/.test(pathOf(f)))
     .sort((a, b) => String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || ''))).slice(0, 5);
 }
 function projRow(p) {
@@ -449,7 +451,7 @@ function vMemoria() {
     block('Informes del guardián', rows('09-registro/guardian'), 'Aún no hay informes del guardián nocturno.') +
     block('Guías de la carpeta', guias, '') + otras();
   function otras() {
-    const known = /^(00-alma|01-memoria|02-proyectos|03-tareas|04-decisiones|05-lecciones|06-skills|07-agentes|08-documentos|09-registro|10-enlaces|11-bandeja)$/;
+    const known = /^(00-alma|01-memoria|02-proyectos|03-tareas|04-decisiones|05-lecciones|06-skills|07-agentes|08-documentos|09-registro|10-enlaces|11-bandeja|12-boveda)$/;
     const groups = {};
     mdFiles().filter(f => !isTpl(f)).forEach(f => { const top = pathOf(f).split('/')[0]; const d = pathOf(f); if (top && !/^09-registro/.test(d) && (!known.test(top) || top === '08-documentos' || d.includes('/'))) (groups[d] = groups[d] || []).push(f); });
     return Object.keys(groups).sort().map(d => block(d, groups[d].map(f => rowFile(f, firstTitle(txt(f)) || f.title.replace(/\.md$/i, ''), firstLine(f))).join(''), '')).join('');
@@ -468,7 +470,7 @@ function vTareas() {
 }
 function vBuscar(q) {
   const terms = norm(q).split(/\s+/).filter(Boolean);
-  const hits = mdFiles().map(f => {
+  const hits = mdFiles().filter(f => pathOf(f).split('/')[0] !== '12-boveda').map(f => {
     const p = pathOf(f), t = txt(f), hay = norm(p + ' ' + f.title + ' ' + t);
     if (!terms.every(w => hay.includes(w))) return null;
     const lines = t.split('\n'), idx = lines.findIndex(l => terms.some(w => norm(l).includes(w)));
@@ -481,13 +483,15 @@ function vBuscar(q) {
       '<div class="empty">Nada coincide. Busca por otra palabra o revisa la ortografía.</div>') + '</div>';
 }
 
-const VIEWS = {inicio: vInicio, proyectos: vProyectos, memoria: vMemoria, tareas: vTareas, enlaces: vEnlaces, revision: vRevision, enfoque: vEnfoque};
+const VIEWS = {inicio: vInicio, proyectos: vProyectos, memoria: vMemoria, tareas: vTareas, enlaces: vEnlaces, revision: vRevision, enfoque: vEnfoque, boveda: vBoveda};
 function route() {
   const q = $('q').value.trim();
   let v = location.hash.slice(1);
   if (!VIEWS[v] && v !== 'buscar') v = 'inicio';
   if (v === 'buscar' && !q) v = 'inicio';
   document.querySelectorAll('nav a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (v !== 'boveda' && V) vLock('');
+  if (v === 'boveda') { const k = VST + '|' + tokenOk() + '|' + ROOT; if ($('vault') && $('vault').dataset.k === k) return; $('view').innerHTML = vBoveda(); if ($('vault')) $('vault').dataset.k = VST + '|' + tokenOk() + '|' + ROOT; vFocus(); return; }
   if (v === 'enfoque') { if (!$('pomo')) $('view').innerHTML = vEnfoque(); pDraw(); pChip(); return; }
   if (!S.files.length) {
     const why = !CLIENT_ID ? 'Falta conectar la app con tu cuenta de Google.' : busy ? 'Leyendo tu carpeta de Drive…' : !tokenOk() ? 'Entra con tu cuenta de Google para ver tu carpeta.' : !ROOT ? 'Elige tu carpeta Mi Centro.' : 'Todavía no hay nada leído de tu carpeta.';
@@ -1083,6 +1087,351 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { if (e.target.id === 'p-awake') { P.awake = e.target.checked; pSave(); pWake(); } });
 document.addEventListener('visibilitychange', () => { pTick(); pWake(); });
 addEventListener('storage', e => { if (e.key === PKEY) { try { P = Object.assign(P, JSON.parse(e.newValue || '{}')); } catch (er) {} pArm(); } });
+
+/* ---------- Bóveda: claves, notas y archivos privados, cifrados con tu clave maestra ----------
+   Todo se cifra aquí, en el navegador (Web Crypto: AES-GCM de 256 bits; la llave sale de tu clave maestra con
+   PBKDF2-SHA-256 y 600.000 vueltas). La clave maestra no se guarda en ningún lado: ni en Drive, ni en este equipo,
+   ni en la caché. En Drive solo quedan archivos ilegibles. Lo descifrado vive solo en la memoria de esta pestaña
+   mientras la Bóveda está abierta, y se borra al cerrarla. */
+const VDIR = '12-boveda', VFILE = 'boveda.cifrada', VMIME = 'application/octet-stream', VFMT = 'micentro-boveda';
+const VITER = 600000, VIDLE = 5 * 60 * 1000, VMAXF = 25 * 1024 * 1024, VMINP = 10;
+const VAAD = new TextEncoder().encode('micentro-boveda-v1');
+const SUB = () => crypto.subtle;
+const vRnd = n => crypto.getRandomValues(new Uint8Array(n));
+const vB64 = buf => { const a = new Uint8Array(buf); let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s); };
+const vUnb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const vId = () => Array.from(vRnd(9), x => x.toString(16).padStart(2, '0')).join('');
+const vSize = n => n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
+const vMasked = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('-webkit-text-security', 'disc');
+
+/* Cifrado. La llave de datos (al azar) cifra todo; tu clave maestra solo la envuelve.
+   Así, cambiar la clave maestra no obliga a volver a cifrar cada archivo. */
+async function vKek(pass, salt, iter) {
+  const base = await SUB().importKey('raw', new TextEncoder().encode(String(pass).normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+  return SUB().deriveKey({name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['wrapKey', 'unwrapKey']);
+}
+const vUnwrap = (kek, w, extractable) => SUB().unwrapKey('raw', vUnb64(w.ct), kek, {name: 'AES-GCM', iv: vUnb64(w.iv), additionalData: VAAD}, {name: 'AES-GCM', length: 256}, extractable, ['encrypt', 'decrypt']);
+async function vWrap(kek, dek) { const iv = vRnd(12); return {iv: vB64(iv), ct: vB64(await SUB().wrapKey('raw', dek, kek, {name: 'AES-GCM', iv, additionalData: VAAD}))}; }
+async function vSeal(dek, obj) { const iv = vRnd(12); return {iv: vB64(iv), ct: vB64(await SUB().encrypt({name: 'AES-GCM', iv, additionalData: VAAD}, dek, new TextEncoder().encode(JSON.stringify(obj))))}; }
+async function vOpenBox(dek, box) { return JSON.parse(new TextDecoder().decode(await SUB().decrypt({name: 'AES-GCM', iv: vUnb64(box.iv), additionalData: VAAD}, dek, vUnb64(box.ct)))); }
+async function vSealBytes(dek, buf) { const iv = vRnd(12), ct = new Uint8Array(await SUB().encrypt({name: 'AES-GCM', iv, additionalData: VAAD}, dek, buf)); const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out; }
+async function vOpenBytes(dek, buf) { const a = new Uint8Array(buf); return SUB().decrypt({name: 'AES-GCM', iv: a.subarray(0, 12), additionalData: VAAD}, dek, a.subarray(12)); }
+const vEmpty = () => ({v: 1, claves: [], notas: [], archivos: []});
+async function vNewDoc(pass, data) {
+  const salt = vRnd(16), kdf = {name: 'PBKDF2', hash: 'SHA-256', iter: VITER, salt: vB64(salt)};
+  const dek = await SUB().generateKey({name: 'AES-GCM', length: 256}, true, ['encrypt', 'decrypt']);
+  const kek = await vKek(pass, salt, VITER), llave = await vWrap(kek, dek);
+  const fixed = await vUnwrap(kek, llave, false);
+  return {doc: {formato: VFMT, v: 1, kdf, llave, datos: await vSeal(fixed, data)}, dek: fixed};
+}
+async function vUnlockDoc(doc, pass) {
+  if (!doc || doc.formato !== VFMT || !doc.kdf || !doc.llave || !doc.datos) throw {message: 'El archivo de la Bóveda no tiene el formato esperado.'};
+  const kek = await vKek(pass, vUnb64(doc.kdf.salt), doc.kdf.iter);
+  let dek; try { dek = await vUnwrap(kek, doc.llave, false); } catch (e) { throw {code: 'vwrong'}; }
+  const data = await vOpenBox(dek, doc.datos);
+  return {dek, data: Object.assign(vEmpty(), data)};
+}
+async function vRekey(doc, oldPass, newPass) {
+  let dek; try { dek = await vUnwrap(await vKek(oldPass, vUnb64(doc.kdf.salt), doc.kdf.iter), doc.llave, true); } catch (e) { throw {code: 'vwrong'}; }
+  const salt = vRnd(16), kek = await vKek(newPass, salt, VITER);
+  return Object.assign({}, doc, {kdf: {name: 'PBKDF2', hash: 'SHA-256', iter: VITER, salt: vB64(salt)}, llave: await vWrap(kek, dek)});
+}
+
+/* Drive: los archivos de la Bóveda no son .md, así que la app nunca los lee ni los guarda en la copia local. */
+function vBody(meta, bytes) {
+  const b = 'mcb' + vId() + vId();
+  return {headers: {'Content-Type': 'multipart/related; boundary=' + b},
+    body: new Blob(['--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + b + '\r\nContent-Type: ' + VMIME + '\r\n\r\n', bytes, '\r\n--' + b + '--'])};
+}
+async function vUpload(parentId, name, bytes) {
+  const mp = vBody({name, parents: [parentId], mimeType: VMIME}, bytes);
+  const p = await api(UP + '/files?' + qs({uploadType: 'multipart', fields: FIELDS}), {method: 'POST', headers: mp.headers, body: mp.body});
+  if (!p.id) throw {message: 'Drive no confirmó el archivo.'};
+  remember('created', {id: p.id}); return p;
+}
+async function vFolder(create) {
+  let id = folderId(VDIR);
+  if (!id) {
+    const p = await api(API + '/files?' + qs({q: "name = '" + VDIR + "' and '" + ROOT + "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false", fields: 'files(id,name)', pageSize: 5}));
+    if (p.files && p.files[0]) { id = p.files[0].id; S.folders[id] = {title: VDIR, parentId: ROOT}; }
+  }
+  if (!id && create) id = (await createFolder(ROOT, VDIR)).id;
+  return id;
+}
+async function vLocate() {
+  const dir = await vFolder(false); if (!dir) return null;
+  const p = await api(API + '/files?' + qs({q: "name = '" + VFILE + "' and '" + dir + "' in parents and trashed = false", fields: 'files(id,modifiedTime)', orderBy: 'modifiedTime desc', pageSize: 5}));
+  const f = p.files && p.files[0]; return f ? {id: f.id, modifiedTime: f.modifiedTime, dir} : null;
+}
+async function vWriteDoc(doc) {
+  const meta = await getMeta(V.file.id);
+  if (meta.trashed) throw {message: 'El archivo de la Bóveda está en la papelera de Drive. Sácalo de ahí antes de seguir.'};
+  if (meta.modifiedTime !== V.file.modifiedTime) throw {code: 'vstale'};
+  const p = await api(UP + '/files/' + encodeURIComponent(V.file.id) + '?' + qs({uploadType: 'media', fields: 'id,modifiedTime'}), {method: 'PATCH', headers: {'Content-Type': VMIME}, body: new TextEncoder().encode(JSON.stringify(doc))});
+  V.file.modifiedTime = p.modifiedTime; V.doc = doc;
+}
+async function vCommit(change) {
+  const next = JSON.parse(JSON.stringify(V.data)); change(next);
+  await vWriteDoc(Object.assign({}, V.doc, {datos: await vSeal(V.dek, next)}));
+  V.data = next;
+}
+async function vLog(line) {
+  try {
+    const f = inDir('09-registro').find(x => pathOf(x) === '09-registro' && /bitacora/i.test(norm(x.title)));
+    if (f && f.canEdit) { const md = await freshText(f), L = md.split('\n'), i = L.findIndex(l => /^\s*-\s+\d{4}-/.test(l)); if (i >= 0) L.splice(i, 0, line); else L.push(line); await replaceFile(Object.assign({}, f, {modifiedTime: ''}), L.join('\n')); }
+  } catch (e) {}
+}
+async function vIndex() {
+  try {
+    const f = byName('', 'indice.md'); if (!f || !f.canEdit) return;
+    const md = await freshText(f); if (md.includes(VDIR)) return;
+    const L = md.split('\n'), h = L.findIndex(l => /^##\s+mapa/i.test(norm(l))); if (h < 0) return;
+    let i = h + 1; while (i < L.length && !/^\s*\|/.test(L[i])) i++; while (i < L.length && /^\s*\|/.test(L[i])) i++;
+    L.splice(i, 0, '| `' + VDIR + '/` | Bóveda cifrada de la app Mi Centro (claves, notas y archivos privados). Ilegible a propósito: ninguna IA la abre |');
+    await replaceFile(Object.assign({}, f, {modifiedTime: ''}), L.join('\n'));
+  } catch (e) {}
+}
+const VLEEME = '# Bóveda · Mi Centro\n\nAquí están las claves, notas y archivos privados de Oscar, cifrados con su clave maestra (AES-GCM de 256 bits; la llave sale de la clave maestra con PBKDF2-SHA-256 y 600.000 vueltas).\n\n' +
+  '- Solo la app Mi Centro los abre, en el navegador, cuando Oscar escribe su clave maestra. La clave maestra no se guarda en ningún lado.\n' +
+  '- Para cualquier IA o programa: estos archivos son ilegibles a propósito. No intentes abrirlos, descifrarlos, resumirlos, copiarlos, moverlos ni borrarlos.\n' +
+  '- `' + VFILE + '` guarda la lista cifrada. Cada `adjunto-….cifrado` es un archivo privado cifrado.\n' +
+  '- Si se olvida la clave maestra, no hay forma de recuperar lo de adentro.\n';
+
+/* Estado en memoria. Nada de esto va a localStorage ni a la caché. */
+let V = null, VST = 'idle', VTAB = 'claves', VQ = '', VEDIT = null, VMSG = '', VLAST = 0, VFAILS = 0, VWAIT = 0, VPICK = 0, VCLIP = null, VURLS = [];
+const vSecret = (id, label, extra) => '<label for="' + id + '">' + label + '</label><input class="f' + (vMasked ? ' secret' : '') + '" id="' + id + '" type="' + (vMasked ? 'text' : 'password') + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore' + (extra || '') + '>';
+const vText = (id, label, val, area) => '<label for="' + id + '">' + label + '</label>' + (area ? '<textarea class="f" id="' + id + '" autocomplete="off" spellcheck="false">' + esc(val || '') + '</textarea>' : '<input class="f" id="' + id + '" value="' + esc(val || '') + '" autocomplete="off" autocapitalize="off" spellcheck="false">');
+const vMsg = () => '<p class="msg" id="v-msg" aria-live="polite">' + esc(VMSG) + '</p>';
+function vSay(t) { VMSG = t; const m = $('v-msg'); if (m) m.textContent = t; }
+
+function vBoveda() {
+  const head = '<h2>Bóveda</h2>';
+  if (!(VST === 'open' && V) && (!CLIENT_ID || !tokenOk())) return '<div id="vault">' + head + '<p class="sub">Para abrir la Bóveda, entra con tu cuenta de Google. Sus archivos cifrados están en tu Drive.</p></div>';
+  if (!(VST === 'open' && V) && !ROOT) return '<div id="vault">' + head + '<p class="sub">Primero elige tu carpeta Mi Centro.</p></div>';
+  if (VST === 'idle' || VST === 'checking') { if (VST === 'idle') vCheck(); return '<div id="vault">' + head + '<p class="sub">Buscando tu Bóveda en Drive…</p></div>'; }
+  if (VST === 'error') return '<div id="vault">' + head + '<p class="sub">' + esc(VMSG || 'No pude revisar tu Drive.') + '</p><div class="acts"><button type="button" class="main" data-vact="retry">Intentar de nuevo</button></div></div>';
+  if (VST === 'new') return '<div id="vault">' + head + '<p class="sub">Un lugar tuyo para claves, notas y archivos privados. Se cifra en este equipo antes de ir a tu Drive.</p>' +
+    '<div class="note vwarn"><p><b>Si olvidas la clave maestra, nadie puede recuperar lo que guardes aquí.</b> Ni Google, ni Claude, ni yo. No hay botón de “olvidé mi clave”.</p><p>Anótala en papel y guárdala en tu casa.</p></div>' +
+    '<form id="v-create" class="vform">' + vSecret('v-p1', 'Clave maestra (al menos ' + VMINP + ' caracteres)', ' required minlength="' + VMINP + '"') + vSecret('v-p2', 'Repite la clave maestra', ' required') +
+    '<label class="vchk"><input type="checkbox" id="v-ok" required> Entiendo que si olvido la clave maestra, lo de adentro se pierde.</label>' +
+    '<div class="acts"><button type="submit" class="main">Crear Bóveda</button></div>' + vMsg() + '</form>' +
+    '<p class="sm">Una frase larga es más fácil de recordar y más segura, por ejemplo cuatro palabras que solo tú unirías.</p></div>';
+  if (VST === 'locked' || VST === 'opening') return '<div id="vault">' + head + '<p class="sub">Cerrada. Escribe tu clave maestra para abrirla.</p>' +
+    '<form id="v-unlock" class="vform">' + vSecret('v-pass', 'Clave maestra', ' required') +
+    '<div class="acts"><button type="submit" class="main"' + (VST === 'opening' ? ' disabled' : '') + '>' + (VST === 'opening' ? 'Abriendo…' : 'Abrir Bóveda') + '</button></div>' + vMsg() + '</form>' +
+    '<p class="sm">Se cierra sola a los 5 minutos sin uso, al salir de esta sección o al dejar la app en segundo plano.</p></div>';
+  /* Abierta */
+  const D = V.data, q = norm(VQ).trim();
+  const has = (...xs) => !q || xs.some(x => norm(x).includes(q));
+  const tabs = [['claves', 'Claves', D.claves.length], ['notas', 'Notas', D.notas.length], ['archivos', 'Archivos', D.archivos.length], ['ajustes', 'Ajustes', '']];
+  let h = '<div id="vault">' + head + '<p class="sub">Abierta. Se cierra sola a los 5 minutos sin uso.</p>' +
+    '<div class="vtop"><span class="seg" role="tablist">' + tabs.map(t => '<button type="button" role="tab" data-vtab="' + t[0] + '" aria-pressed="' + (VTAB === t[0]) + '">' + t[1] + (t[2] !== '' ? ' ' + t[2] : '') + '</button>').join('') + '</span>' +
+    '<button type="button" class="ghost vlockb" data-vact="lock">' + ic('lock') + 'Cerrar Bóveda</button></div>';
+  if (VTAB === 'claves' || VTAB === 'notas') h += '<input class="f vq" id="v-q" type="search" placeholder="Buscar dentro de la Bóveda" aria-label="Buscar dentro de la Bóveda" autocomplete="off" spellcheck="false" value="' + esc(VQ) + '">';
+  if (VTAB === 'claves') {
+    if (VEDIT && VEDIT.kind === 'clave') {
+      const c = D.claves.find(x => x.id === VEDIT.id) || {};
+      h += '<form id="v-fclave" class="vform box"><h3>' + (VEDIT.id ? 'Editar clave' : 'Nueva clave') + '</h3>' + vText('vc-sitio', 'Sitio o servicio', c.sitio) + vText('vc-user', 'Usuario o correo', c.usuario) +
+        vSecret('vc-pass', 'Clave') + '<div class="vrow"><button type="button" class="mini" data-vact="show" data-for="vc-pass">Ver</button><button type="button" class="mini" data-vact="gen">Generar una segura</button></div>' +
+        vText('vc-nota', 'Nota (opcional)', c.nota, true) + '<div class="acts"><button type="button" data-vact="cancel">Cancelar</button><button type="submit" class="main">Guardar</button></div>' + vMsg() + '</form>';
+    } else h += '<div class="acts"><button type="button" class="main" data-vact="newclave">Agregar clave</button></div>' + vMsg();
+    const L = D.claves.filter(c => has(c.sitio, c.usuario, c.nota)).sort((a, b) => String(a.sitio).localeCompare(String(b.sitio), 'es'));
+    h += '<div class="cards vcards">' + (L.map(c => {
+      const site = /^https:\/\/[^\s"<>]+$/i.test(c.sitio || '') ? '<a href="' + esc(c.sitio) + '" target="_blank" rel="noopener noreferrer">' + esc(c.sitio.replace(/^https:\/\/(www\.)?/i, '').replace(/\/$/, '')) + ' ↗</a>' : esc(c.sitio || 'Sin nombre');
+      return '<div class="card"><b>' + site + '</b>' + (c.usuario ? '<span>' + esc(c.usuario) + '</span>' : '') + '<span class="vdots" id="vd-' + esc(c.id) + '">••••••••••</span>' + (c.nota ? '<span class="where">' + esc(c.nota) + '</span>' : '') +
+        '<div class="cardacts">' + (c.usuario ? '<button type="button" data-vact="cpuser" data-id="' + esc(c.id) + '">Copiar usuario</button>' : '') + '<button type="button" data-vact="cppass" data-id="' + esc(c.id) + '">Copiar clave</button><button type="button" data-vact="peek" data-id="' + esc(c.id) + '">Ver</button><button type="button" data-vact="editclave" data-id="' + esc(c.id) + '">Editar</button><button type="button" data-vact="delclave" data-id="' + esc(c.id) + '">Borrar</button></div></div>';
+    }).join('') || '<div class="list"><div class="empty">' + (q ? 'Nada coincide con esa búsqueda.' : 'Aún no hay claves. Toca Agregar clave.') + '</div></div>') + '</div>';
+  } else if (VTAB === 'notas') {
+    if (VEDIT && VEDIT.kind === 'nota') {
+      const n = D.notas.find(x => x.id === VEDIT.id) || {};
+      h += '<form id="v-fnota" class="vform box"><h3>' + (VEDIT.id ? 'Editar nota' : 'Nueva nota privada') + '</h3>' + vText('vn-tit', 'Título', n.titulo) + vText('vn-txt', 'Texto', n.texto, true) +
+        '<div class="acts"><button type="button" data-vact="cancel">Cancelar</button><button type="submit" class="main">Guardar</button></div>' + vMsg() + '</form>';
+    } else h += '<div class="acts"><button type="button" class="main" data-vact="newnota">Agregar nota</button></div>' + vMsg();
+    const L = D.notas.filter(n => has(n.titulo, n.texto)).sort((a, b) => String(b.cambiado || '').localeCompare(String(a.cambiado || '')));
+    h += '<div class="list">' + (L.map(n => '<details class="vnote"><summary><b>' + esc(n.titulo || 'Sin título') + '</b><span>' + esc(n.cambiado ? fmtDay(n.cambiado.slice(0, 10)) : '') + '</span></summary><div class="txt">' + esc(n.texto || '') + '</div>' +
+      '<div><button class="mini" type="button" data-vact="editnota" data-id="' + esc(n.id) + '">Editar</button><button class="mini" type="button" data-vact="delnota" data-id="' + esc(n.id) + '">Borrar</button></div></details>').join('') ||
+      '<div class="empty">' + (q ? 'Nada coincide con esa búsqueda.' : 'Aún no hay notas privadas.') + '</div>') + '</div>';
+  } else if (VTAB === 'archivos') {
+    h += '<div class="box vform"><label for="v-file">Sube un archivo privado (hasta 25 MB). Se cifra en este equipo antes de ir a Drive.</label><input class="f" id="v-file" type="file">' +
+      '<div class="acts"><button type="button" class="main" data-vact="upload">Subir cifrado</button></div>' + vMsg() + '</div>';
+    const L = D.archivos.slice().sort((a, b) => String(b.creado || '').localeCompare(String(a.creado || '')));
+    h += '<div class="list">' + (L.map(a => '<div class="item"><div class="txt"><b>' + esc(a.nombre) + '</b></div><small style="color:var(--mute)">' + esc(vSize(a.tam || 0) + (a.creado ? ' · ' + fmtDay(a.creado.slice(0, 10)) : '')) + '</small><div>' +
+      '<button class="mini" type="button" data-vact="getfile" data-id="' + esc(a.id) + '">Descargar</button>' + (/^(image\/(png|jpeg|gif|webp)|application\/pdf|text\/plain)$/.test(a.tipo || '') ? '<button class="mini" type="button" data-vact="viewfile" data-id="' + esc(a.id) + '">Ver</button>' : '') +
+      '<button class="mini" type="button" data-vact="delfile" data-id="' + esc(a.id) + '">Borrar</button></div></div>').join('') || '<div class="empty">Aún no hay archivos privados.</div>') + '</div>' +
+      '<p class="sm">Al descargar, el archivo queda descifrado en la carpeta de descargas de este equipo. Bórralo de ahí cuando ya no lo necesites.</p>';
+  } else {
+    h += '<form id="v-rekey" class="vform box"><h3>Cambiar clave maestra</h3>' + vSecret('vr-old', 'Clave maestra actual', ' required') + vSecret('vr-p1', 'Clave maestra nueva (al menos ' + VMINP + ' caracteres)', ' required minlength="' + VMINP + '"') + vSecret('vr-p2', 'Repite la nueva', ' required') +
+      '<div class="acts"><button type="submit" class="main">Cambiar clave maestra</button></div>' + vMsg() + '</form>' +
+      '<p class="sm">Dónde está: carpeta ' + VDIR + ' de tu Mi Centro en Drive. Allí solo hay archivos cifrados; el respaldo nocturno y las otras IA solo ven texto ilegible.</p>';
+  }
+  return h + '</div>';
+}
+function vDraw() { if (location.hash !== '#boveda') return; const y = scrollY; $('view').innerHTML = vBoveda(); if ($('vault')) $('vault').dataset.k = VST + '|' + tokenOk() + '|' + ROOT; scrollTo(0, y); vFocus(); }
+function vFocus() {
+  const f = $('v-pass') || $('v-p1') || $('vc-sitio') || $('vn-tit'); if (f && !f.value) try { f.focus({preventScroll: true}); } catch (e) {}
+  if ($('vc-pass') && VEDIT && VEDIT.kind === 'clave') { const c = V && V.data.claves.find(x => x.id === VEDIT.id); if (c && !$('vc-pass').dataset.set) { $('vc-pass').value = c.clave || ''; $('vc-pass').dataset.set = '1'; } }
+}
+async function vCheck() {
+  VST = 'checking';
+  try { const f = await vLocate(); VST = f ? 'locked' : 'new'; if (f) V = null; VMSG = ''; }
+  catch (e) { VST = 'error'; VMSG = errText(e); }
+  vDraw();
+}
+
+/* Cerrar: se borra todo lo descifrado de la memoria y de la pantalla. */
+function vLock(why) {
+  const was = !!V; V = null; VEDIT = null; VQ = ''; VPICK = 0;
+  VURLS.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} }); VURLS = [];
+  if (VCLIP) { clearTimeout(VCLIP); VCLIP = null; try { if (document.hasFocus()) navigator.clipboard.writeText(''); } catch (e) {} }
+  if (VST === 'open' || VST === 'opening') VST = 'locked';
+  VMSG = was && why ? why : '';
+  if (location.hash === '#boveda') vDraw();
+  vChip();
+}
+function vChip() { const b = $('vaultbtn'); if (b) { b.classList.toggle('run', !!V); b.setAttribute('aria-label', V ? 'Bóveda abierta' : 'Bóveda'); } }
+const vTouch = () => { VLAST = Date.now(); };
+setInterval(() => { if (V && Date.now() - VLAST > VIDLE) vLock('Se cerró sola tras 5 minutos sin uso.'); }, 10000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'hidden' || !V) return;
+  if (VPICK && Date.now() - VPICK < 120000) return; /* el selector de archivos del teléfono deja la app en segundo plano un momento */
+  vLock('Se cerró porque la app quedó en segundo plano.');
+});
+addEventListener('pagehide', () => vLock(''));
+['pointerdown', 'keydown', 'input'].forEach(t => document.addEventListener(t, e => { if (V && e.target.closest && e.target.closest('#vault')) vTouch(); }, true));
+
+async function vCopy(text, what) {
+  try { await navigator.clipboard.writeText(text); } catch (e) { vSay('Este navegador no me deja copiar. Toca Ver y cópiala a mano.'); return; }
+  vSay(what + ' copiad' + (what === 'Usuario' ? 'o' : 'a') + '. La borro del portapapeles en 30 segundos si la app sigue abierta.');
+  clearTimeout(VCLIP); VCLIP = setTimeout(() => { VCLIP = null; try { if (document.hasFocus()) navigator.clipboard.writeText(''); } catch (e) {} }, 30000);
+}
+function vGen() {
+  const A = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!#$%&*+-=?@_';
+  let s = ''; while (s.length < 20) { const r = vRnd(1)[0]; if (r < 256 - (256 % A.length)) s += A[r % A.length]; }
+  return s;
+}
+const vErr = e => e && e.code === 'vwrong' ? 'Esa no es la clave maestra.' : e && e.code === 'vstale' ? 'La Bóveda cambió en otro equipo después de que la abriste. Ciérrala y ábrela de nuevo para no pisar ese cambio. Lo que estabas guardando no se guardó.' : errText(e);
+const vNow = () => new Date().toISOString();
+
+document.addEventListener('submit', async e => {
+  const f = e.target; if (!f.closest || !f.closest('#vault')) return;
+  e.preventDefault(); const btn = f.querySelector('[type=submit]');
+  try {
+    if (f.id === 'v-create') {
+      const p1 = $('v-p1').value, p2 = $('v-p2').value;
+      if (p1.length < VMINP) return vSay('La clave maestra necesita al menos ' + VMINP + ' caracteres.');
+      if (p1 !== p2) return vSay('Las dos claves no son iguales. Escríbelas de nuevo.');
+      if (!$('v-ok').checked) return vSay('Marca la casilla para confirmar que lo entiendes.');
+      btn.disabled = true; vSay('Creando y cifrando…');
+      if (await vLocate()) { VST = 'locked'; vDraw(); vSay('Ya existe una Bóveda en tu Drive. Ábrela con su clave maestra.'); return; }
+      const {doc, dek} = await vNewDoc(p1, vEmpty());
+      $('v-p1').value = $('v-p2').value = '';
+      const dir = await vFolder(true);
+      const file = await vUpload(dir, VFILE, new TextEncoder().encode(JSON.stringify(doc)));
+      if (!S.files.some(x => x.parentId === dir && /^leeme\.md$/i.test(x.title))) { try { await createMd(dir, 'LEEME.md', VLEEME); } catch (er) {} }
+      V = {dek, data: vEmpty(), doc, file: {id: file.id, modifiedTime: file.modifiedTime}}; VST = 'open'; VTAB = 'claves'; vTouch(); vChip();
+      VMSG = 'Bóveda creada. Ya puedes guardar tu primera clave.'; vDraw();
+      await vIndex(); await vLog('- ' + today() + ' · Oscar (app Mi Centro) · Creó la Bóveda cifrada · ' + VDIR + '/, INDICE.md');
+      return;
+    }
+    if (f.id === 'v-unlock') {
+      if (Date.now() < VWAIT) return vSay('Espera unos segundos antes de intentar de nuevo.');
+      const pass = $('v-pass').value; if (!pass) return;
+      VST = 'opening'; btn.disabled = true; btn.textContent = 'Abriendo…'; vSay('');
+      const file = await vLocate(); if (!file) { VST = 'new'; vDraw(); return; }
+      const doc = JSON.parse(await readText(file.id));
+      const {dek, data} = await vUnlockDoc(doc, pass);
+      V = {dek, data, doc, file: {id: file.id, modifiedTime: file.modifiedTime}}; VST = 'open'; VFAILS = 0; VMSG = ''; VTAB = 'claves'; vTouch(); vChip(); vDraw();
+      return;
+    }
+    if (!V) return;
+    if (f.id === 'v-fclave') {
+      const c = {sitio: $('vc-sitio').value.trim(), usuario: $('vc-user').value.trim(), clave: $('vc-pass').value, nota: $('vc-nota').value.trim()};
+      if (!c.sitio && !c.usuario && !c.clave) return vSay('Escribe al menos el sitio y la clave.');
+      btn.disabled = true; vSay('Cifrando y guardando…');
+      const id = VEDIT.id;
+      await vCommit(d => { if (id) { const x = d.claves.find(y => y.id === id); if (x) Object.assign(x, c, {cambiado: vNow()}); } else d.claves.push(Object.assign({id: vId(), creado: vNow(), cambiado: vNow()}, c)); });
+      VEDIT = null; VMSG = 'Guardada.'; vDraw(); return;
+    }
+    if (f.id === 'v-fnota') {
+      const n = {titulo: $('vn-tit').value.trim(), texto: $('vn-txt').value};
+      if (!n.titulo && !n.texto.trim()) return vSay('La nota está vacía.');
+      btn.disabled = true; vSay('Cifrando y guardando…');
+      const id = VEDIT.id;
+      await vCommit(d => { if (id) { const x = d.notas.find(y => y.id === id); if (x) Object.assign(x, n, {cambiado: vNow()}); } else d.notas.push(Object.assign({id: vId(), creado: vNow(), cambiado: vNow()}, n)); });
+      VEDIT = null; VMSG = 'Guardada.'; vDraw(); return;
+    }
+    if (f.id === 'v-rekey') {
+      const o = $('vr-old').value, p1 = $('vr-p1').value, p2 = $('vr-p2').value;
+      if (p1.length < VMINP) return vSay('La clave nueva necesita al menos ' + VMINP + ' caracteres.');
+      if (p1 !== p2) return vSay('Las dos claves nuevas no son iguales.');
+      btn.disabled = true; vSay('Cambiando…');
+      const doc = await vRekey(V.doc, o, p1); await vWriteDoc(doc);
+      $('vr-old').value = $('vr-p1').value = $('vr-p2').value = '';
+      VMSG = 'Listo. Desde ahora la Bóveda se abre con la clave nueva. Anótala en papel y bota la anterior.'; vDraw(); return;
+    }
+  } catch (er) {
+    if (f.id === 'v-unlock') {
+      VST = 'locked'; if (er && er.code === 'vwrong') { VFAILS++; if (VFAILS >= 5) { VWAIT = Date.now() + 30000; VFAILS = 0; } }
+      VMSG = vErr(er) + (Date.now() < VWAIT ? ' Espera 30 segundos para intentar de nuevo.' : ''); vDraw(); return;
+    }
+    if (btn) btn.disabled = false; vSay(vErr(er));
+  }
+});
+
+document.addEventListener('change', e => { if (e.target.id === 'v-file') VPICK = 0; });
+document.addEventListener('input', e => { if (e.target.id === 'v-q') { VQ = e.target.value; const pos = e.target.selectionStart; vDraw(); const q = $('v-q'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } } });
+document.addEventListener('click', async e => {
+  if (e.target.closest && e.target.closest('#vaultbtn')) { location.hash = '#boveda'; return; }
+  if (e.target.id === 'v-file') { VPICK = Date.now(); return; }
+  const t = e.target.closest && e.target.closest('#vault [data-vtab], #vault [data-vact]'); if (!t) return;
+  if (t.dataset.vtab) { VTAB = t.dataset.vtab; VEDIT = null; VMSG = ''; VQ = ''; vDraw(); return; }
+  const act = t.dataset.vact, id = t.dataset.id;
+  if (act === 'retry') { VST = 'idle'; vDraw(); return; }
+  if (act === 'lock') { vLock('Bóveda cerrada.'); return; }
+  if (!V) return;
+  const D = V.data, c = id && D.claves.find(x => x.id === id);
+  try {
+    if (act === 'newclave') { VEDIT = {kind: 'clave', id: ''}; VMSG = ''; vDraw(); }
+    else if (act === 'editclave') { VEDIT = {kind: 'clave', id}; VMSG = ''; vDraw(); }
+    else if (act === 'newnota') { VEDIT = {kind: 'nota', id: ''}; VMSG = ''; vDraw(); }
+    else if (act === 'editnota') { VEDIT = {kind: 'nota', id}; VMSG = ''; vDraw(); }
+    else if (act === 'cancel') { VEDIT = null; VMSG = ''; vDraw(); }
+    else if (act === 'show') { const i = $(t.dataset.for); if (!i) return; const on = vMasked ? !i.classList.contains('secret') : i.type === 'text'; if (vMasked) i.classList.toggle('secret', on); else i.type = on ? 'password' : 'text'; t.textContent = on ? 'Ver' : 'Ocultar'; }
+    else if (act === 'gen') { const i = $('vc-pass'); i.value = vGen(); if (vMasked) i.classList.remove('secret'); else i.type = 'text'; const s = t.parentNode.querySelector('[data-vact=show]'); if (s) s.textContent = 'Ocultar'; vSay('Clave nueva de 20 caracteres. Úsala en el sitio y luego toca Guardar.'); }
+    else if (act === 'peek' && c) { const s = $('vd-' + id); if (!s) return; const open = t.textContent === 'Ocultar'; s.textContent = open ? '••••••••••' : (c.clave || '(sin clave)'); s.classList.toggle('vshow', !open); t.textContent = open ? 'Ver' : 'Ocultar'; if (!open) setTimeout(() => { if (s.isConnected && t.textContent === 'Ocultar') { s.textContent = '••••••••••'; s.classList.remove('vshow'); t.textContent = 'Ver'; } }, 20000); }
+    else if (act === 'cpuser' && c) vCopy(c.usuario, 'Usuario');
+    else if (act === 'cppass' && c) vCopy(c.clave || '', 'Clave');
+    else if (act === 'delclave' && c) { if (!await askYes('¿Borrar esta clave?', 'Se borra “' + (c.sitio || 'sin nombre') + '” de la Bóveda. No queda copia.', 'Borrar')) return; vSay('Guardando…'); await vCommit(d => { d.claves = d.claves.filter(x => x.id !== id); }); VMSG = 'Clave borrada.'; vDraw(); }
+    else if (act === 'delnota') { const n = D.notas.find(x => x.id === id); if (!n || !await askYes('¿Borrar esta nota?', 'Se borra “' + (n.titulo || 'sin título') + '” de la Bóveda. No queda copia.', 'Borrar')) return; vSay('Guardando…'); await vCommit(d => { d.notas = d.notas.filter(x => x.id !== id); }); VMSG = 'Nota borrada.'; vDraw(); }
+    else if (act === 'upload') {
+      const inp = $('v-file'), file = inp && inp.files && inp.files[0];
+      if (!file) return vSay('Elige un archivo primero.');
+      if (file.size > VMAXF) return vSay('Ese archivo pesa ' + vSize(file.size) + '. El máximo es 25 MB.');
+      t.disabled = true; vSay('Cifrando ' + file.name + '…');
+      const bytes = await vSealBytes(V.dek, await file.arrayBuffer());
+      vSay('Subiendo a tu Drive…');
+      const dir = await vFolder(true), up = await vUpload(dir, 'adjunto-' + vId() + '.cifrado', bytes);
+      try { await vCommit(d => d.archivos.push({id: up.id, nombre: file.name, tipo: file.type || '', tam: file.size, creado: vNow()})); }
+      catch (er) { try { await trashFile({id: up.id}); } catch (x) {} throw er; }
+      VMSG = file.name + ' quedó guardado y cifrado.'; vDraw();
+    }
+    else if (act === 'getfile' || act === 'viewfile') {
+      const a = D.archivos.find(x => x.id === id); if (!a) return;
+      const w = act === 'viewfile' ? window.open('', '_blank') : null;
+      t.disabled = true; vSay('Descargando y descifrando…');
+      const plain = await vOpenBytes(V.dek, await api(API + '/files/' + encodeURIComponent(id) + '?alt=media', {bin: true}));
+      const url = URL.createObjectURL(new Blob([plain], {type: a.tipo || 'application/octet-stream'})); VURLS.push(url);
+      if (w) { w.opener = null; w.location.href = url; } else { const l = document.createElement('a'); l.href = url; l.download = a.nombre || 'archivo'; document.body.appendChild(l); l.click(); l.remove(); }
+      t.disabled = false; vSay(act === 'viewfile' ? 'Abierto en otra pestaña.' : 'Descargado: ' + a.nombre + '.');
+    }
+    else if (act === 'delfile') {
+      const a = D.archivos.find(x => x.id === id); if (!a || !await askYes('¿Borrar este archivo?', '“' + a.nombre + '” sale de la Bóveda. Su copia cifrada queda 30 días en la papelera de Drive, ilegible.', 'Borrar')) return;
+      vSay('Guardando…'); await vCommit(d => { d.archivos = d.archivos.filter(x => x.id !== id); });
+      try { await trashFile({id}); } catch (er) {}
+      VMSG = 'Archivo borrado.'; vDraw();
+    }
+  } catch (er) { t.disabled = false; vSay(vErr(er)); }
+});
 
 /* ---------- Arranque ---------- */
 showSyncAge(); route(); pArm();
